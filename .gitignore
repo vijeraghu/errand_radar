@@ -41,3 +41,9 @@ example
 # generated native folders
 /ios
 /android
+
+# local tool logs
+tmp/
+
+# secrets (API keys go in .env from milestone 4)
+.env

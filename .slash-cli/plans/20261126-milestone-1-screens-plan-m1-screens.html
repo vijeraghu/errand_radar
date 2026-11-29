@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Errand Radar — Milestone 1 Implementation Plan</title>
+<style>
+  body { font: 15px/1.55 -apple-system, system-ui, sans-serif; color: #1C1F26; background: #F6F3EE; margin: 0; }
+  main { max-width: 820px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 30px; letter-spacing: -0.5px; margin: 0 0 4px; }
+  h2 { margin-top: 40px; border-bottom: 1px solid #e3ddd3; padding-bottom: 6px; }
+  h3 { margin-top: 28px; }
+  .lede { color: #5B6070; margin: 0 0 24px; }
+  .note { background: #fff; border-radius: 12px; padding: 12px 16px; border: 1px solid #e3ddd3; }
+  code, pre { font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: #fff; border: 1px solid #e3ddd3; border-radius: 10px; padding: 12px 14px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; background: #fff; }
+  th, td { border: 1px solid #e3ddd3; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #efe9df; }
+  .task { background: #fff; border: 1px solid #e3ddd3; border-radius: 14px; padding: 4px 18px 12px; margin: 20px 0; }
+  .task h3 { margin-top: 14px; }
+  li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Errand Radar — Milestone 1 Implementation Plan</h1>
+<p class="lede">All seven screens of the Android app, running on sample data, matching the design spec exactly.</p>
+
+<div class="note">
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: use <code>subagent-driven-development</code> (recommended) or <code>executing-plans</code> to implement this plan task by task. Each task's implementation goes through <code>test-driven-development</code>, which is mandatory in this repo. Steps use checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+<p><strong>Goal:</strong> Every screen of Errand Radar (Today, Picked it up, My list, Places, Small wins, Finds, First run, About) renders on an Android phone in Expo Go with sample data, in the exact visual language of the spec.</p>
+<p><strong>Architecture:</strong> Expo Router file routes in <code>src/app/</code> stay thin and re-export screen components from <code>src/screens/</code>. A token module (<code>src/theme/</code>) is the single source for colour, type, radius, depth and motion. One React context (<code>src/state/app-state.tsx</code>) holds the in-memory sample state so buttons actually change what's on screen. Milestone 2 swaps that context's storage for on-device persistence without touching the screens.</p>
+<p><strong>Tech stack:</strong> Expo SDK 58 (React Native 0.88, React 19.3, React Compiler on), Expo Router 58 (JS <code>Tabs</code> + <code>Stack</code>), Reanimated 4.7 + react-native-worklets, react-native-svg 15, expo-image, expo-font with <code>@expo-google-fonts/plus-jakarta-sans</code> and <code>@expo-google-fonts/inter</code>, <code>@react-native-community/slider</code>, expo-image-picker, expo-haptics. Tests: jest-expo 58.0.15 + @testing-library/react-native 14 (its <code>render</code> and events are <strong>async</strong>).</p>
+<p><strong>Project root:</strong> <code>errand-radar/ (project root)</code> (branch <code>milestone-1-screens</code>). Expo docs for this SDK: <code>https://docs.expo.dev/versions/v58.0.0/</code> and <code>https://docs.expo.dev/llms.txt</code>. Expo changes between SDKs; check the docs before relying on remembered APIs.</p>
+</div>
+
+<h2>Global constraints</h2>
+<ul>
+  <li>Colours: background <code>#F6F3EE</code> (warm ivory), cards <code>#FFFFFF</code>, ink <code>#1C1F26</code>, muted <code>#5B6070</code>.</li>
+  <li>One accent, coral <code>#FF7A55</code>, used only for the main button and the shop pin, with ink text on it. (The spec also uses coral for the "running low" status.)</li>
+  <li>Green <code>#1F8A5B</code> = on route / fine; amber <code>#E9B957</code> = due soon; coral = running low; blue <code>#3D6BD9</code> = "you" on the route.</li>
+  <li>Hero card tint from the product: drink <code>#FDECEA</code>, milk <code>#E8F1FB</code>, eggs <code>#FFF3DE</code>, bread <code>#FBEBD9</code>.</li>
+  <li>Fonts: Plus Jakarta Sans 800 for headlines (34px, tight letter spacing); Inter for everything else (15px body, 12px uppercase labels). Both loaded with <code>@expo-google-fonts</code>. Never set <code>fontWeight</code> with these families on Android — pick the weight by family name.</li>
+  <li>Corners: hero card 32, cards 24, buttons are full pills 56px tall, chips are pills.</li>
+  <li>Depth: only 3 levels (flat, raised, floating), soft warm-brown shadows.</li>
+  <li>Motion: buttons squish to 96% on press with a spring; refill rings animate.</li>
+  <li>Product images: 3D objects from <code>@lobehub/fluent-emoji-3d</code> (MIT) in <code>assets/products/&lt;codepoint&gt;.webp</code>; licence notice on an About screen.</li>
+  <li>4 bottom tabs, in order: Today, My list, Finds, Places.</li>
+  <li>Not a discovery app, not a game: no streaks, no points, no badges.</li>
+  <li>Install packages with <code>npx expo install</code>. Lint and typecheck must pass before a task is done.</li>
+  <li>No file in <code>src/app/</code> other than routes and <code>_layout.tsx</code> (every file there becomes a screen).</li>
+</ul>
+
+<h2>Requirement ids</h2>
+<table>
+<tr><th>Id</th><th>Requirement (from the pasted spec)</th></tr>
+<tr><td>R1</td><td>Colour palette and status colours</td></tr>
+<tr><td>R2</td><td>Hero card tinted by product</td></tr>
+<tr><td>R3</td><td>Fonts: Plus Jakarta Sans 800 headlines 34px tight; Inter 15px body, 12px uppercase labels</td></tr>
+<tr><td>R4</td><td>Corners: hero 32, cards 24, 56px pill buttons, pill chips</td></tr>
+<tr><td>R5</td><td>Three depth levels with warm-brown shadows</td></tr>
+<tr><td>R6</td><td>Motion: 96% spring squish; animated refill rings</td></tr>
+<tr><td>R7</td><td>3D product images copied to assets/products; MIT notice on About</td></tr>
+<tr><td>R8</td><td>4 bottom tabs: Today, My list, Finds, Places</td></tr>
+<tr><td>S1</td><td>Today screen incl. empty state</td></tr>
+<tr><td>S2</td><td>Picked it up screen</td></tr>
+<tr><td>S3</td><td>My list screen incl. add field</td></tr>
+<tr><td>S4</td><td>Places screen</td></tr>
+<tr><td>S5</td><td>Small wins screen</td></tr>
+<tr><td>S6</td><td>Finds screen</td></tr>
+<tr><td>S7</td><td>First run</td></tr>
+</table>
+
+<h2>Deviations</h2>
+<ul>
+  <li><strong>D1:</strong> The "frosted" shop row is translucent white (<code>rgba(255,255,255,0.62)</code> + white hairline border), not a live blur. The card behind it is a flat tint, so a real blur would look identical, and Android blur needs extra native setup. <code>expo-blur</code> is removed.</li>
+  <li><strong>D2:</strong> Products the spec gives no tint for (battery, soap, other) use a neutral warm tint <code>#F1ECE4</code> wherever a product tile is tinted.</li>
+  <li><strong>D3:</strong> First run shows on every cold start of the app in milestone 1 (there is no storage until milestone 2). Each step has "Skip".</li>
+  <li><strong>D4:</strong> Today's empty state has a quiet "Replay demo walk" link in milestone 1 only, so the nudge can be tested again without restarting.</li>
+  <li><strong>D5:</strong> Neighbour photos in Finds are illustrated tiles (3D product on its tint) until there is a backend with real photos.</li>
+  <li><strong>D6:</strong> App icon stays the Expo template image; splash and Android icon background become ivory. A real icon comes later.</li>
+  <li><strong>D7:</strong> The 3D images ship at 256×256px; at the 148px hero size on a 3× screen they are slightly soft. Acceptable for milestone 1.</li>
+  <li><strong>D8:</strong> Light mode only (<code>userInterfaceStyle: "light"</code>) — the spec defines one light palette.</li>
+  <li><strong>D9:</strong> Plus Jakarta Sans 800 is also used for the hero product name (28px), since it is the hero card's headline.</li>
+  <li><strong>D10:</strong> Tab icons are simple custom SVG line icons (the spec doesn't define icons).</li>
+  <li><strong>D11:</strong> Tests live in <code>__tests__/</code> at the project root, and screens in <code>src/screens/</code>, because any file in <code>src/app/</code> becomes a route.</li>
+</ul>
+
+<h2>Amendments from engineering review (these OVERRIDE the task text below)</h2>
+<p>Added 2026-11-27 after <code>/plan-eng-review</code> + an independent outside review that probed the installed <code>node_modules</code>. Where a task below disagrees with an amendment, the amendment wins.</p>
+
+<h3>A. Toolchain fixes (Task 1) — the first gates fail without these</h3>
+<ul>
+<li><strong>A1 tsconfig:</strong> list <code>"@/assets/*"</code> <em>before</em> <code>"@/*"</code> in <code>paths</code> (jest-expo maps paths in file order; <code>@/*</code> first sends <code>@/assets/…</code> to <code>src/assets</code>). Add <code>"types": ["jest"]</code> to <code>compilerOptions</code> (TypeScript 6 no longer auto-loads <code>@types/*</code>).</li>
+<li><strong>A2 jest config</strong> (package.json): <code>"preset": "jest-expo/android"</code> (tests render as Android), <code>"resolver": "react-native-reanimated/jest/resolver"</code> (required — without it every suite crashes in worklets), <code>"setupFiles": ["./jest.setup.ts"]</code>, <code>"testPathIgnorePatterns": ["/node_modules/", "/.slash-cli/", "/test/"]</code>. <code>jest.setup.ts</code> calls <code>require('react-native-reanimated').setUpTests()</code> and mocks <code>expo-font</code>'s <code>useFonts</code> → <code>[true, null]</code>. Do <strong>not</strong> hand-mock <code>expo-haptics</code> (jest-expo already does; a partial mock breaks <code>ImpactFeedbackStyle</code>).</li>
+<li><strong>A3 test utils location:</strong> <code>renderWithState</code> and <code>mockRouter</code> live in <code>test/test-utils.tsx</code> (not in <code>__tests__/</code>, where Jest would run it as an empty suite). Its <code>jest.mock('expo-router', …)</code> factory spreads <code>jest.requireActual('expo-router')</code> and only overrides <code>useRouter</code>/<code>router</code>, using a <code>mock</code>-prefixed variable (<code>mockRouter</code>) so hoisting works. It wraps UI in <code>SafeAreaProvider initialMetrics={…}</code> + <code>AppStateProvider</code>. Tests import it as <code>'../../test/test-utils'</code> (adjust depth).</li>
+<li><strong>A4 typecheck order:</strong> Task 1 replaces the template <code>src/app/_layout.tsx</code> with a minimal <code>&lt;Stack /&gt;</code> layout and a placeholder <code>src/app/index.tsx</code> so <code>tsc</code> passes before Task 3; Task 1 also creates <code>src/data/types.ts</code> (needed by <code>images.ts</code>).</li>
+<li><strong>A5 type tokens:</strong> declare <code>export const type: Record&lt;TypeVariant, TextStyle&gt; = {…}</code> (not <code>satisfies</code>), so the <code>fontWeight</code> test type-checks. <code>TypeVariant = 'headline'|'title'|'heading'|'body'|'muted'|'label'|'button'|'small'</code>.</li>
+<li><strong>A6 lint:</strong> Task 1 sets lint up explicitly: <code>npx expo install eslint eslint-config-expo -- --save-dev</code> (pin slightly older versions if the PMG cooldown blocks the newest) and an <code>eslint.config.js</code> per the SDK 58 docs. Then <code>npx expo lint</code> must pass.</li>
+<li><strong>A7 app.json:</strong> put <code>"package": "com.errandradar.app"</code> <em>inside the existing</em> <code>android</code> object (don't add a second <code>android</code> key).</li>
+<li><strong>A8 git:</strong> <code>tmp/</code> and <code>.env</code> are now in <code>.gitignore</code>. Stage explicit paths, never <code>git add -A</code>.</li>
+</ul>
+
+<h3>B. Data model and state (Task 2) — built so milestones 2, 3 and 5 don't rewrite screens</h3>
+<ul>
+<li><strong>B1 purchases, not counters:</strong> <code>Item = { id; name; kind; source; purchases: string[] }</code> with dates as <code>'YYYY-MM-DD'</code>, ascending. <code>DEMO_TODAY = '2026-11-26'</code> lives in <code>mock.ts</code>; state carries <code>today</code>. Helpers in <code>status.ts</code> all take <code>today</code>:
+<pre>daysBetween(from: string, to: string): number              // whole days, UTC-parsed, to - from
+avgDaysBetween(item: Item): number | null                   // mean gap of consecutive purchases; null if &lt; 2 purchases
+daysSinceLast(item: Item, today: string): number | null     // null if no purchases
+refillProgress(item: Item, today: string): number           // since/avg clamped [0,1]; 0 if unknown
+statusFor(item: Item, today: string): ItemStatus            // avg null or &lt;= 0 → 'on-list'; ratio &gt;= 1 running-low; &gt;= DUE_AT due-soon; else fine
+sortByUrgency(items: Item[], today: string): Item[]</pre>
+Display the usual gap with <code>Math.round(avg)</code>. Sample purchases (today 2026-11-26):
+<pre>diet-coke  Blinkit   ['2026-11-05','2026-11-10','2026-11-15','2026-11-20']  // every 5, last 6 days ago → running low
+eggs       Zepto     ['2026-11-06','2026-11-13','2026-11-20']               // every 7, last 6 → due soon
+hand-soap  Instamart ['2026-10-02','2026-11-01']                            // every 30, last 25 → due soon
+batteries  My notes  []                                                     // on your list
+milk       Instamart ['2026-11-21','2026-11-23','2026-11-25']               // every 2, last 1 → fine
+bread      Blinkit   ['2026-11-16','2026-11-20','2026-11-24']               // every 4, last 2 → fine</pre>
+The status test builds items from explicit purchase dates with <code>today = '2026-11-26'</code> and keeps every expectation from Task 2 Step 1 (120% / 100% / exactly 80% / 86% / 60% / unknown), plus: one purchase only → 'on-list'; a same-day duplicate purchase (avg 0) → 'on-list'.</li>
+<li><strong>B2 kindFor on word boundaries</strong> (regex <code>\b…\b</code>, case-insensitive). drink: coke, cola, soda, juice, drink(s), water, sprite. milk: milk, curd, dahi, paneer, lassi. eggs: egg, eggs. bread: bread, pav, bun(s), loaf. battery: battery, batteries, aa, aaa. soap: soap, handwash, detergent, shampoo. Else other. Extra test cases: <code>'Dosa batter' → 'other'</code>, <code>'Eggless cake' → 'other'</code>, <code>'Baking soda' → 'other'</code> (<code>soda</code> only counts when not preceded by "baking"), <code>'Watermelon' → 'other'</code>, <code>'Peanut butter' → 'other'</code>.</li>
+<li><strong>B3 meterSegments</strong> clamps negatives to 0 (test <code>meterSegments(-2)</code> → all false).</li>
+<li><strong>B4 a store usable outside React:</strong> <code>src/state/store.ts</code> exports a pure <code>reducer(state, action)</code>, <code>createInitialState(overrides?)</code>, <code>createStore(initial)</code> → <code>{ getState, dispatch, subscribe }</code>, and a pure <code>selectNudge(state): { item; shop } | null</code>. <code>src/state/app-state.tsx</code> exports <code>AppStateProvider({ children, initial?, store? }): React.JSX.Element</code> (creates a store per provider unless given one), <code>useAppState()</code> via <code>useSyncExternalStore</code>, and <code>useNudge()</code> = <code>selectNudge</code>. The geofence task (M3) and notification actions (M5) will call <code>getState</code>/<code>dispatch</code> directly.</li>
+<li><strong>B5 state shape:</strong>
+<pre>interface AppState {
+  today: string;                       // DEMO_TODAY in M1
+  items: Item[];
+  walk: Walk &amp; { id: string };         // sample walk id 'walk-demo-1'
+  nudge: Nudge;                        // sampleNudge in M1
+  dismissedWalkId: string | null;      // "Not today" / picked up → walk.id
+  neverSuggest: string[];
+  lastPickedUp: string | null;
+  photoUri: string | null;
+  onboarded: boolean;
+  sources: { blinkit: boolean; instamart: boolean; zepto: boolean };   // sample: all true
+  settings: { maxDetourMinutes: number; oneNudgePerWalk: boolean;
+              quietHours: { enabled: boolean; from: string; to: string } };   // = nudgeSettings
+  weekWins: Wins; monthWins: MonthWins;                                // = sample values
+  noteCounter: number;
+}</pre>
+Actions: <code>addNote(name)</code> (trim; ignore empty; ignore a case-insensitive duplicate of an existing item name; <code>kindFor</code>; source 'My notes'; purchases []), <code>dismissForWalk()</code>, <code>neverSuggestItem(id)</code>, <code>pickUp(id)</code> (appends <code>today</code> to purchases, sets <code>lastPickedUp</code>, <code>dismissedWalkId = walk.id</code>, and adds to wins: week and month <code>deliveriesSkipped +1</code>, <code>feesAvoided + DELIVERY_FEE</code> (30), <code>walkingMinutes + 2 × shop.detourMinutes</code>, and +1 on that item in <code>monthWins.topItems</code>), <code>setPhoto(uri | null)</code>, <code>completeOnboarding()</code>, <code>replayDemoWalk()</code> (restores sample items, nudge state and wins; keeps onboarded, sources, settings, notes the user added), <code>setSource(id, on)</code>, <code>setSettings(patch)</code>. <code>selectNudge</code> returns null when <code>dismissedWalkId === walk.id</code>, the item is in <code>neverSuggest</code>, or the item is not running-low/due-soon.</li>
+<li><strong>B6 tests:</strong> keep Task 2 Step 7's hook tests (pickUp now asserts <code>daysSinceLast(coke, today) === 0</code>) and add pure reducer tests: duplicate note ignored; pickUp increments week/month wins and top item; replay keeps added notes and onboarded; setSource/setSettings.</li>
+</ul>
+
+<h3>C. Shell and primitives (Task 3)</h3>
+<ul>
+<li><strong>C1 first-run gate uses Expo Router's built-in <code>Stack.Protected</code></strong> (exists in <code>expo-router/build/views/Protected.d.ts</code>), not <code>&lt;Redirect&gt;</code>. Root <code>_layout.tsx</code> renders <code>AppStateProvider</code> around a <code>RootStack</code> component that reads <code>onboarded</code>: <code>&lt;Stack.Protected guard={!onboarded}&gt;</code> onboarding, <code>&lt;Stack.Protected guard={onboarded}&gt;</code> (tabs), picked-up, wins, about. Onboarding just calls <code>completeOnboarding()</code> (the guard moves the user to Today; a <code>router.replace('/')</code> is harmless but not required — tests assert <code>completeOnboarding</code> via state, e.g. the screen calls an <code>onDone</code> that tests can observe, or assert <code>mockRouter.replace</code> if kept).</li>
+<li><strong>C2 no extra SafeAreaProvider</strong> in the root (ExpoRoot already provides one). <code>useAppFonts()</code> returns <code>loaded || !!error</code> so a font failure can't freeze the splash.</li>
+<li><strong>C3 tab bar:</strong> keep the custom JS tab bar (decision: exact design control + SVG icons; Material NativeTabs rejected). Import <code>Tabs</code> and <code>BottomTabBarProps</code> from <code>expo-router/js-tabs</code> (the <code>expo-router</code> <code>Tabs</code> export is deprecated). expo-router 58's <code>BottomTabBarProps</code> is <code>{ state, descriptors, emitter, navigateToTab, insets }</code> — no <code>navigation</code>. On press: <code>const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })</code>; if not <code>e.defaultPrevented</code> and not focused → <code>navigateToTab(route.key)</code> (see <code>expo-router/build/react-navigation/bottom-tabs/views/BottomTabBar.js</code>). Verify these exact names in node_modules before writing.</li>
+<li><strong>C4 Screen:</strong> ScrollView gets <code>keyboardShouldPersistTaps="handled"</code>; bottom padding = <code>32 + insets.bottom</code> on stack screens (picked-up, wins, about, onboarding) because Android in Expo Go is edge-to-edge. Prop: <code>edgeBottom?: boolean</code> (default false inside tabs, where the TabBar handles the inset).</li>
+<li><strong>C5 shared pieces move into primitives:</strong> <code>AddField</code> (props <code>{ onAdd(name: string): void; placeholder?: string }</code>, used by My list and First run) and <code>StatTile</code> (props <code>{ value: string; caption: string }</code>, used by Picked it up and Small wins) live in <code>src/components/</code>. Screen agents must not create their own copies.</li>
+<li><strong>C6 DayMeter</strong> props <code>{ days: number; usual: number | null; total?: number (6) }</code>: filled segments are <code>colors.ink</code>; filled segments past the usual gap (index &gt;= usual) are coral (<code>colors.runningLow</code>). Diet Coke shows 5 ink + 1 coral. testIDs stay <code>meter-on</code>/<code>meter-off</code>.</li>
+<li><strong>C7 contrast:</strong> add <code>colors.trackStrong = 'rgba(28, 31, 38, 0.18)'</code> for the Toggle-off track and the slider's max track (8% ink is nearly invisible on white).</li>
+<li><strong>C8 RouteStrip</strong> draws its line with react-native-svg (<code>Line</code>; the "ahead" part uses <code>strokeDasharray</code>), not dotted View borders (unreliable on Android).</li>
+<li><strong>C9 navigation test:</strong> add <code>__tests__/app/navigation.test.tsx</code> using <code>renderRouter</code> from <code>expo-router/testing-library</code> (verify the export): not onboarded → First run shows; after Skip → Today shows; the tab bar shows Today, My list, Finds, Places in that order; pressing My list shows "My list.".</li>
+</ul>
+
+<h3>D. Screens (Tasks 4–9)</h3>
+<ul>
+<li><strong>D1 honest copy:</strong> Picked it up photo confirmation reads <code>Saved on this phone. Sharing with neighbours comes in a later version.</code> Finds shows a frost Chip <code>Sample photos</code> under its headline (D5). First run step 1 body: <code>Pick the apps you order from. Errand Radar learns what you buy from your past orders. It never orders anything.</code> Its toggles call <code>setSource</code>; Places "What it reads" reads <code>sources</code> from state and shows Chip <code>On</code> (green dot) or <code>Off</code>.</li>
+<li><strong>D2 Places settings</strong> read and write <code>state.settings</code> via <code>setSettings</code> (no local useState). Add a test: firing the slider's <code>onValueChange</code> with 5 shows <code>5 min</code>.</li>
+<li><strong>D3 wins come from state:</strong> Picked it up shows <code>state.weekWins</code>; Small wins shows <code>state.monthWins</code>. Test expectations stay (initial sample values); add a Today→pickUp test that week wins become <code>3</code> / <code>₹90</code> / <code>11 min</code>.</li>
+<li><strong>D4 photo picker tests:</strong> mock <code>expo-image-picker</code>'s <code>launchImageLibraryAsync</code>: cancelled → no thumbnail; success with <code>{ canceled: false, assets: [{ uri: 'file:///p.jpg' }] }</code> → thumbnail + the D1 copy; <code>Remove photo</code> clears it.</li>
+<li><strong>D5 Today hero meter:</strong> <code>DayMeter days={daysSinceLast} usual={Math.round(avg)}</code>; right label <code>6 days</code>.</li>
+<li><strong>D6 First run</strong> test: Skip and Start walking both mark onboarded (assert via a state probe or <code>mockRouter.replace('/')</code>, whichever C1 implementation uses).</li>
+</ul>
+
+<h3>E. Verification (Task 10)</h3>
+<ul>
+<li><strong>E1</strong> Android is the target: the user walks every screen on their phone in Expo Go (milestone hand-off). Before that, Expo Go on the phone must report SDK 58.</li>
+<li><strong>E2</strong> The browser pass (web, 412×915) is a pre-check for layout and design tokens only; shadows, font metrics and insets differ on Android.</li>
+</ul>
+
+<h2>App state flow</h2>
+<pre>
+ First run ──Skip / Start walking──▶ onboarded = true ──(Stack.Protected)──▶ Tabs
+                                                                            │
+ Today: selectNudge(state) ─┬─ nudge ─▶ Hero card ─┬─ "I'll pick it up" ─▶ pickUp(id)
+                            │                      │      purchases += today, wins += 1/₹30/2·detour,
+                            │                      │      dismissedWalkId = walk.id ─▶ /picked-up (modal)
+                            │                      ├─ "Not today"     ─▶ dismissedWalkId = walk.id
+                            │                      └─ "Never suggest" ─▶ neverSuggest += id
+                            └─ null ──▶ calm empty state ── "Replay demo walk" ─▶ replayDemoWalk()
+
+ selectNudge = null  if  dismissedWalkId == walk.id  OR  id ∈ neverSuggest  OR  status ∉ {running-low, due-soon}
+ status = f(purchases, today):  avg gap = mean(consecutive gaps);  ratio = daysSinceLast / avg
+          ratio ≥ 1 → running low · ratio ≥ 0.8 → due soon · else fine · &lt;2 purchases → on your list
+</pre>
+
+<h2>NOT in scope (milestone 1)</h2>
+<ul>
+<li>Saving anything on the phone — milestone 2 (state resets when the app restarts).</li>
+<li>Real location, pins and geofences — milestone 3 (needs a dev build).</li>
+<li>Real shops and detour minutes from Google — milestone 4.</li>
+<li>Notifications — milestone 5. Order import — milestone 6.</li>
+<li>Sharing photos with neighbours — no backend is planned in milestones 1–6; Finds stays a labelled sample.</li>
+<li>App icon / Play Store build pipeline (EAS) — deferred; the app runs in Expo Go for milestones 1–2.</li>
+<li>Dark mode — the spec defines one light palette.</li>
+</ul>
+
+<h2>What already exists</h2>
+<ul>
+<li>Expo template: expo-router entry, tsconfig path aliases, splash/fonts plumbing — reused; template components deleted.</li>
+<li><code>scripts/copy-product-images.js</code> + <code>assets/products/*.webp</code> (12 files) — done, reused by <code>src/theme/images.ts</code>.</li>
+<li>Expo Router built-ins reused instead of hand-rolled: <code>Stack.Protected</code> (first-run gate), <code>js-tabs</code> navigator, <code>testing-library</code> <code>renderRouter</code>.</li>
+<li>jest-expo's built-in native-module mocks (haptics, image, etc.) — reused, not re-mocked.</li>
+</ul>
+
+<h2>Parallelization</h2>
+<table>
+<tr><th>Step</th><th>Modules touched</th><th>Depends on</th></tr>
+<tr><td>Tasks 1–3 foundation</td><td>config, src/theme, src/data, src/state, src/components, src/app, test/</td><td>—</td></tr>
+<tr><td>Task 4 Today</td><td>src/screens/today</td><td>1–3</td></tr>
+<tr><td>Task 5 Picked up + Wins</td><td>src/screens/picked-up, src/screens/wins</td><td>1–3</td></tr>
+<tr><td>Task 6 My list</td><td>src/screens/list</td><td>1–3</td></tr>
+<tr><td>Task 7 Places + About</td><td>src/screens/places, src/screens/about</td><td>1–3</td></tr>
+<tr><td>Task 8 Finds</td><td>src/screens/finds</td><td>1–3</td></tr>
+<tr><td>Task 9 First run</td><td>src/screens/onboarding</td><td>1–3</td></tr>
+<tr><td>Task 10 verification</td><td>all</td><td>4–9</td></tr>
+</table>
+<p>Lane A: Tasks 1 → 2 → 3 (sequential, shared foundation). Then Lanes B–G (Tasks 4–9) in parallel — each owns one <code>src/screens/</code> folder and its tests; none may edit shared files (report a missing primitive instead). Lane H: Task 10 after all merge. Conflict flag: none if lanes stay in their folders; screen lanes must not commit (concurrent git index), the orchestrator commits.</p>
+
+<h2>File map</h2>
+<table>
+<tr><th>File</th><th>Responsibility</th><th>Task</th></tr>
+<tr><td>package.json, app.json, jest.setup.ts, tsconfig.json</td><td>Config, scripts, jest preset + setup</td><td>1</td></tr>
+<tr><td>src/theme/tokens.ts</td><td>colors, productTints, neutralTint, radii, space, elevation, type, motion</td><td>1</td></tr>
+<tr><td>src/theme/fonts.ts</td><td>font family names + <code>useAppFonts()</code></td><td>1</td></tr>
+<tr><td>src/theme/images.ts</td><td>codepoint → <code>require()</code> maps for products and places</td><td>1</td></tr>
+<tr><td>src/data/types.ts</td><td>Item, ProductKind, Source, ItemStatus, Shop, Nudge, Find, LearnedRoute, DataSource</td><td>2</td></tr>
+<tr><td>src/data/status.ts</td><td>Pure refill/status helpers</td><td>2</td></tr>
+<tr><td>src/data/mock.ts</td><td>All sample data</td><td>2</td></tr>
+<tr><td>src/data/licenses.ts</td><td>MIT + OFL notice strings</td><td>2</td></tr>
+<tr><td>src/state/app-state.tsx</td><td>In-memory app state context, actions, <code>useNudge()</code></td><td>2</td></tr>
+<tr><td>src/components/*.tsx</td><td>Design-system primitives</td><td>3</td></tr>
+<tr><td>src/app/_layout.tsx, src/app/(tabs)/_layout.tsx + route files</td><td>Navigation shell; thin route files</td><td>3</td></tr>
+<tr><td>__tests__/test-utils.tsx</td><td><code>renderWithState()</code> helper</td><td>3</td></tr>
+<tr><td>src/screens/today/*</td><td>Today + empty state</td><td>4</td></tr>
+<tr><td>src/screens/picked-up/*, src/screens/wins/*</td><td>Picked it up, Small wins</td><td>5</td></tr>
+<tr><td>src/screens/list/*</td><td>My list</td><td>6</td></tr>
+<tr><td>src/screens/places/*, src/screens/about/*</td><td>Places, About</td><td>7</td></tr>
+<tr><td>src/screens/finds/*</td><td>Finds</td><td>8</td></tr>
+<tr><td>src/screens/onboarding/*</td><td>First run</td><td>9</td></tr>
+</table>
+<p>Template files deleted in Task 1: <code>src/app/explore.tsx</code>, <code>src/app/index.tsx</code>, <code>src/components/*</code> (all template components), <code>src/constants/</code>, <code>src/hooks/</code>, <code>src/global.css</code>, <code>scripts/reset-project.js</code>, <code>assets/images/tabIcons/</code>, <code>assets/images/{expo-badge*,expo-logo,logo-glow,react-logo*,tutorial-web}.png</code>, <code>assets/expo.icon</code> (iOS-only).</p>
+
+<!-- ============================== TASK 1 ============================== -->
+<div class="task">
+<h3>Task 1: Clean template, test harness, design tokens, fonts, image map</h3>
+<p><strong>Requirements:</strong> R1, R2, R3, R4, R5, R6, R7</p>
+<p><strong>Files:</strong> Modify <code>package.json</code>, <code>app.json</code>, <code>tsconfig.json</code>. Create <code>jest.setup.ts</code>, <code>src/theme/tokens.ts</code>, <code>src/theme/fonts.ts</code>, <code>src/theme/images.ts</code>. Test <code>__tests__/theme/tokens.test.ts</code>, <code>__tests__/theme/images.test.ts</code>.</p>
+<p><strong>Relies on:</strong></p>
+<ul>
+<li>EXISTS: scripts/copy-product-images.js FILES</li>
+<li>EXISTS: package.json "jest"</li>
+</ul>
+<p><strong>Interfaces — Produces:</strong></p>
+<pre>// src/theme/tokens.ts
+export const colors: {
+  background: '#F6F3EE'; card: '#FFFFFF'; ink: '#1C1F26'; muted: '#5B6070';
+  accent: '#FF7A55'; onRoute: '#1F8A5B'; dueSoon: '#E9B957'; runningLow: '#FF7A55'; you: '#3D6BD9';
+  hairline: 'rgba(28, 31, 38, 0.08)'; track: 'rgba(28, 31, 38, 0.08)';
+  frost: 'rgba(255, 255, 255, 0.62)'; frostBorder: 'rgba(255, 255, 255, 0.9)';
+};
+export const productTints: { drink: '#FDECEA'; milk: '#E8F1FB'; eggs: '#FFF3DE'; bread: '#FBEBD9' };
+export const neutralTint = '#F1ECE4';                      // D2
+export const radii: { hero: 32; card: 24; inner: 20; pill: 999 };
+export const space: { xs: 4; sm: 8; md: 12; lg: 16; xl: 20; xxl: 24; xxxl: 32 };
+export const screenPadding = 20;
+export const buttonHeight = 56;
+export type Elevation = 'flat' | 'raised' | 'floating';
+export const elevation: Record&lt;Elevation, ViewStyle&gt;;  // boxShadow strings, see code
+export const type: Record&lt;'headline'|'title'|'heading'|'body'|'muted'|'label'|'button'|'small', TextStyle&gt;;
+export const motion: { pressScale: 0.96; spring: { damping: 15; stiffness: 320; mass: 0.6 }; ringMs: 900 };
+
+// src/theme/fonts.ts
+export const fonts: { headline: 'PlusJakartaSans_800ExtraBold'; regular: 'Inter_400Regular';
+  medium: 'Inter_500Medium'; semibold: 'Inter_600SemiBold'; bold: 'Inter_700Bold' };
+export function useAppFonts(): boolean;   // true once all five are loaded
+
+// src/theme/images.ts
+export const productImages: Record&lt;ProductKind, number&gt;;  // require() ids
+export const placeImages: Record&lt;'shop'|'home'|'office'|'pin'|'check'|'bags', number&gt;;</pre>
+
+<ul>
+<li>- [ ] <strong>Step 1: Clean the template and configure.</strong> Delete the template files listed above. Uninstall <code>expo-blur</code> (D1): <code>npm uninstall expo-blur</code>. In <code>app.json</code> set <code>name: "Errand Radar"</code>, <code>userInterfaceStyle: "light"</code> (D8), splash <code>backgroundColor: "#F6F3EE"</code>, <code>android.adaptiveIcon.backgroundColor: "#F6F3EE"</code>, remove the <code>ios.icon</code> entry pointing at <code>assets/expo.icon</code>, and add <code>"android": { "package": "com.errandradar.app" }</code> alongside the existing keys. In <code>package.json</code> set the jest config to:
+<pre>"jest": {
+  "preset": "jest-expo",
+  "setupFiles": ["./jest.setup.ts"],
+  "testPathIgnorePatterns": ["/node_modules/", "/.slash-cli/"]
+}</pre>
+Look up the correct Reanimated 4 / react-native-worklets jest setup for this SDK (node_modules/react-native-reanimated/jest/ and the Reanimated testing docs) and put it in <code>jest.setup.ts</code>; also mock <code>expo-font</code>'s <code>useFonts</code> to return <code>[true, null]</code> and <code>expo-haptics</code> to no-ops. If Reanimated needs a custom resolver (<code>react-native-reanimated/jest/resolver</code>), add <code>"resolver"</code> to the jest config.</li>
+<li>- [ ] <strong>Step 2: Write the failing token test</strong> <code>__tests__/theme/tokens.test.ts</code>:
+<pre>import { colors, productTints, radii, buttonHeight, type, motion, elevation } from '@/theme/tokens';
+import { fonts } from '@/theme/fonts';
+
+test('palette matches the spec exactly', () =&gt; {
+  expect(colors.background).toBe('#F6F3EE');
+  expect(colors.card).toBe('#FFFFFF');
+  expect(colors.ink).toBe('#1C1F26');
+  expect(colors.muted).toBe('#5B6070');
+  expect(colors.accent).toBe('#FF7A55');
+  expect(colors.onRoute).toBe('#1F8A5B');
+  expect(colors.dueSoon).toBe('#E9B957');
+  expect(colors.runningLow).toBe('#FF7A55');
+  expect(colors.you).toBe('#3D6BD9');
+});
+
+test('product tints match the spec', () =&gt; {
+  expect(productTints).toEqual({ drink: '#FDECEA', milk: '#E8F1FB', eggs: '#FFF3DE', bread: '#FBEBD9' });
+});
+
+test('shape, type and motion tokens match the spec', () =&gt; {
+  expect(radii.hero).toBe(32);
+  expect(radii.card).toBe(24);
+  expect(buttonHeight).toBe(56);
+  expect(type.headline.fontFamily).toBe(fonts.headline);
+  expect(type.headline.fontSize).toBe(34);
+  expect(type.headline.letterSpacing).toBeLessThan(0);
+  expect(type.body.fontFamily).toBe(fonts.regular);
+  expect(type.body.fontSize).toBe(15);
+  expect(type.label.fontSize).toBe(12);
+  expect(type.label.textTransform).toBe('uppercase');
+  expect(motion.pressScale).toBe(0.96);
+  expect(Object.keys(elevation).sort()).toEqual(['flat', 'floating', 'raised']);
+  for (const t of Object.values(type)) expect(t.fontWeight).toBeUndefined();
+});</pre></li>
+<li>- [ ] <strong>Step 3: Run it to see it fail.</strong> Run: <code>npx jest __tests__/theme/tokens.test.ts</code> — Expected: FAIL, "Cannot find module '@/theme/tokens'".</li>
+<li>- [ ] <strong>Step 4: Implement</strong> <code>src/theme/fonts.ts</code> and <code>src/theme/tokens.ts</code>:
+<pre>// src/theme/fonts.ts
+import { useFonts } from 'expo-font';
+import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+
+export const fonts = {
+  headline: 'PlusJakartaSans_800ExtraBold',
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
+} as const;
+
+export function useAppFonts(): boolean {
+  const [loaded] = useFonts({
+    PlusJakartaSans_800ExtraBold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold,
+  });
+  return loaded;
+}
+
+// src/theme/tokens.ts
+import type { TextStyle, ViewStyle } from 'react-native';
+import { fonts } from './fonts';
+
+export const colors = {
+  background: '#F6F3EE', card: '#FFFFFF', ink: '#1C1F26', muted: '#5B6070',
+  accent: '#FF7A55', onRoute: '#1F8A5B', dueSoon: '#E9B957', runningLow: '#FF7A55', you: '#3D6BD9',
+  hairline: 'rgba(28, 31, 38, 0.08)', track: 'rgba(28, 31, 38, 0.08)',
+  frost: 'rgba(255, 255, 255, 0.62)', frostBorder: 'rgba(255, 255, 255, 0.9)',
+} as const;
+
+export const productTints = { drink: '#FDECEA', milk: '#E8F1FB', eggs: '#FFF3DE', bread: '#FBEBD9' } as const;
+export const neutralTint = '#F1ECE4';
+export const radii = { hero: 32, card: 24, inner: 20, pill: 999 } as const;
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;
+export const screenPadding = 20;
+export const buttonHeight = 56;
+
+// Warm brown = rgb(94, 64, 37). RN 0.88 renders boxShadow on Android (new architecture).
+export type Elevation = 'flat' | 'raised' | 'floating';
+export const elevation: Record&lt;Elevation, ViewStyle&gt; = {
+  flat: {},
+  raised: { boxShadow: '0px 1px 2px rgba(94, 64, 37, 0.06), 0px 6px 16px rgba(94, 64, 37, 0.08)' },
+  floating: { boxShadow: '0px 4px 10px rgba(94, 64, 37, 0.08), 0px 18px 40px rgba(94, 64, 37, 0.16)' },
+};
+
+export const type = {
+  headline: { fontFamily: fonts.headline, fontSize: 34, lineHeight: 38, letterSpacing: -1.2, color: colors.ink },
+  title:    { fontFamily: fonts.headline, fontSize: 28, lineHeight: 32, letterSpacing: -0.9, color: colors.ink },
+  heading:  { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, color: colors.ink },
+  body:     { fontFamily: fonts.regular,  fontSize: 15, lineHeight: 22, color: colors.ink },
+  muted:    { fontFamily: fonts.regular,  fontSize: 15, lineHeight: 22, color: colors.muted },
+  label:    { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.muted },
+  button:   { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 20, color: colors.ink },
+  small:    { fontFamily: fonts.medium,   fontSize: 13, lineHeight: 18, color: colors.muted },
+} satisfies Record&lt;string, TextStyle&gt;;
+
+export const motion = { pressScale: 0.96, spring: { damping: 15, stiffness: 320, mass: 0.6 }, ringMs: 900 } as const;</pre></li>
+<li>- [ ] <strong>Step 5: Image map — failing test then implementation.</strong> Test <code>__tests__/theme/images.test.ts</code>:
+<pre>import { productImages, placeImages } from '@/theme/images';
+test('every product kind and place has an image', () =&gt; {
+  for (const k of ['drink','milk','eggs','bread','battery','soap','other'] as const) expect(productImages[k]).toBeTruthy();
+  for (const k of ['shop','home','office','pin','check','bags'] as const) expect(placeImages[k]).toBeTruthy();
+});</pre>
+Implementation:
+<pre>// src/theme/images.ts
+import type { ProductKind } from '@/data/types';
+export const productImages: Record&lt;ProductKind, number&gt; = {
+  drink: require('@/assets/products/1f964.webp'), milk: require('@/assets/products/1f95b.webp'),
+  eggs: require('@/assets/products/1f95a.webp'), bread: require('@/assets/products/1f35e.webp'),
+  battery: require('@/assets/products/1f50b.webp'), soap: require('@/assets/products/1f9fc.webp'),
+  other: require('@/assets/products/1f6cd-fe0f.webp'),
+};
+export const placeImages = {
+  shop: require('@/assets/products/1f3ea.webp'), home: require('@/assets/products/1f3e0.webp'),
+  office: require('@/assets/products/1f3e2.webp'), pin: require('@/assets/products/1f4cd.webp'),
+  check: require('@/assets/products/2705.webp'), bags: require('@/assets/products/1f6cd-fe0f.webp'),
+} as const;</pre>
+(<code>ProductKind</code> comes from Task 2; write <code>src/data/types.ts</code> first if running out of order.)</li>
+<li>- [ ] <strong>Step 6: Run tests and typecheck.</strong> Run: <code>npx jest __tests__/theme &amp;&amp; npx tsc --noEmit</code> — Expected: PASS, no type errors.</li>
+<li>- [ ] <strong>Step 7: Commit</strong> <code>git add -A &amp;&amp; git commit -m "chore: clean template, add tokens, fonts, image map, jest"</code></li>
+</ul>
+</div>
+
+<!-- ============================== TASK 2 ============================== -->
+<div class="task">
+<h3>Task 2: Data model, refill status helpers, sample data, app state</h3>
+<p><strong>Requirements:</strong> R1, S1, S3, S4, S5, S6, S7</p>
+<p><strong>Files:</strong> Create <code>src/data/types.ts</code>, <code>src/data/status.ts</code>, <code>src/data/mock.ts</code>, <code>src/data/licenses.ts</code>, <code>src/state/app-state.tsx</code>. Test <code>__tests__/data/status.test.ts</code>, <code>__tests__/state/app-state.test.tsx</code>.</p>
+<p><strong>Interfaces — Consumes:</strong> <code>colors</code> from Task 1. <strong>Produces:</strong></p>
+<pre>// src/data/types.ts
+export type ProductKind = 'drink' | 'milk' | 'eggs' | 'bread' | 'battery' | 'soap' | 'other';
+export type Source = 'Blinkit' | 'Instamart' | 'Zepto' | 'My notes';
+export type ItemStatus = 'running-low' | 'due-soon' | 'fine' | 'on-list';
+export interface Item { id: string; name: string; kind: ProductKind; source: Source;
+  avgDaysBetween: number | null; daysSinceLast: number | null; }
+export interface Shop { id: string; name: string; minutesAhead: number; detourMinutes: number; }
+export interface Walk { mode: 'Walking'; time: string; from: 'Office' | 'Home'; to: 'Office' | 'Home';
+  minutesLeft: number; totalMinutes: number; headline: string; }
+export interface Nudge { itemId: string; shop: Shop; }
+export interface Find { id: string; itemId: string; shopName: string; minutesOffRoute: number; note: string; postedAgo: string; }
+export interface LearnedRoute { id: string; from: string; to: string; minutes: number; when: string; walks: number; }
+export interface DataSource { id: string; name: string; detail: string; connected: boolean; }
+export interface PinnedPlace { label: 'Home' | 'Office'; address: string; }
+export interface Wins { deliveriesSkipped: number; feesAvoided: number; walkingMinutes: number; }
+
+// src/data/status.ts
+export const DUE_AT = 0.8;
+export function refillProgress(item: Item): number;          // daysSince/avg clamped to [0,1]; 0 when unknown
+export function statusFor(item: Item): ItemStatus;           // ratio &gt;= 1 running-low; &gt;= 0.8 due-soon; else fine; unknown on-list
+export const statusLabel: Record&lt;ItemStatus, string&gt;;
+export const statusColor: Record&lt;ItemStatus, string&gt;;
+export function meterSegments(days: number, total?: number): boolean[];   // default total 6
+export function kindFor(name: string): ProductKind;           // keyword guess for notes
+export function sourceLabel(source: Source): string;          // 'From Blinkit' | 'From my notes'
+export function tintFor(kind: ProductKind): string;           // productTints or neutralTint (D2)
+export function formatRupees(n: number): string;              // 210 -&gt; '₹210'
+export function sortByUrgency(items: Item[]): Item[];         // running-low, due-soon, on-list, fine
+
+// src/state/app-state.tsx
+export interface AppState { items: Item[]; dismissedThisWalk: boolean; neverSuggest: string[];
+  lastPickedUp: string | null; photoUri: string | null; onboarded: boolean; }
+export function AppStateProvider(props: { children: React.ReactNode; initial?: Partial&lt;AppState&gt; }): JSX.Element;
+export function useAppState(): AppState &amp; {
+  addNote(name: string): void;            // trims; ignores empty; source 'My notes'; avg/since null; kind via kindFor
+  dismissForWalk(): void;                 // "Not today"
+  neverSuggestItem(itemId: string): void; // "Never suggest"
+  pickUp(itemId: string): void;           // sets daysSinceLast 0, lastPickedUp = itemId, dismissedThisWalk = true
+  setPhoto(uri: string | null): void;
+  completeOnboarding(): void;
+  replayDemoWalk(): void;                 // D4: resets items/dismissed/neverSuggest/lastPickedUp to sample data
+};
+export function useNudge(): { item: Item; shop: Shop } | null;   // null if dismissed, never-suggested, or item not due</pre>
+<ul>
+<li>- [ ] <strong>Step 1: Write the failing status test</strong> <code>__tests__/data/status.test.ts</code>:
+<pre>import { statusFor, refillProgress, meterSegments, statusLabel, kindFor, sourceLabel,
+  tintFor, formatRupees, sortByUrgency, DUE_AT } from '@/data/status';
+import type { Item } from '@/data/types';
+
+const item = (avg: number | null, since: number | null, id = 'x'): Item =&gt;
+  ({ id, name: id, kind: 'drink', source: 'Blinkit', avgDaysBetween: avg, daysSinceLast: since });
+
+test('due at 80% of the usual gap', () =&gt; {
+  expect(DUE_AT).toBe(0.8);
+  expect(statusFor(item(5, 6))).toBe('running-low');   // 120%
+  expect(statusFor(item(5, 5))).toBe('running-low');   // 100%
+  expect(statusFor(item(5, 4))).toBe('due-soon');      // exactly 80%
+  expect(statusFor(item(7, 6))).toBe('due-soon');      // 86%
+  expect(statusFor(item(5, 3))).toBe('fine');          // 60%
+  expect(statusFor(item(null, null))).toBe('on-list');
+});
+
+test('labels are the spec wording', () =&gt; {
+  expect(statusLabel).toEqual({ 'running-low': 'Probably running low', 'due-soon': 'Due soon',
+    fine: 'Fine for now', 'on-list': 'On your list' });
+});
+
+test('refill progress is clamped', () =&gt; {
+  expect(refillProgress(item(5, 6))).toBe(1);
+  expect(refillProgress(item(4, 2))).toBe(0.5);
+  expect(refillProgress(item(null, null))).toBe(0);
+});
+
+test('meter fills one segment per day, max 6', () =&gt; {
+  expect(meterSegments(6)).toEqual([true, true, true, true, true, true]);
+  expect(meterSegments(2)).toEqual([true, true, false, false, false, false]);
+  expect(meterSegments(9)).toHaveLength(6);
+  expect(meterSegments(0).every(s =&gt; !s)).toBe(true);
+});
+
+test('guesses a product kind from a note', () =&gt; {
+  expect(kindFor('Diet coke')).toBe('drink');
+  expect(kindFor('Curd')).toBe('milk');
+  expect(kindFor('eggs')).toBe('eggs');
+  expect(kindFor('Pav')).toBe('bread');
+  expect(kindFor('AA batteries')).toBe('battery');
+  expect(kindFor('Handwash')).toBe('soap');
+  expect(kindFor('Light bulb')).toBe('other');
+});
+
+test('small formatters', () =&gt; {
+  expect(sourceLabel('Zepto')).toBe('From Zepto');
+  expect(sourceLabel('My notes')).toBe('From my notes');
+  expect(tintFor('milk')).toBe('#E8F1FB');
+  expect(tintFor('soap')).toBe('#F1ECE4');
+  expect(formatRupees(210)).toBe('₹210');
+});
+
+test('urgent items first', () =&gt; {
+  const sorted = sortByUrgency([item(4, 1, 'fine'), item(null, null, 'note'), item(5, 6, 'low'), item(7, 6, 'soon')]);
+  expect(sorted.map(i =&gt; i.id)).toEqual(['low', 'soon', 'note', 'fine']);
+});</pre></li>
+<li>- [ ] <strong>Step 2: Run it to see it fail.</strong> Run: <code>npx jest __tests__/data</code> — Expected: FAIL, "Cannot find module '@/data/status'".</li>
+<li>- [ ] <strong>Step 3: Implement</strong> <code>src/data/types.ts</code> (as above) and <code>src/data/status.ts</code>. Keyword table for <code>kindFor</code> (case-insensitive substring): drink ← coke, cola, soda, juice, drink, water, sprite; milk ← milk, curd, dahi, paneer, butter; eggs ← egg; bread ← bread, pav, bun, loaf; battery ← batter (matches battery/batteries); soap ← soap, handwash, detergent, shampoo; else other. <code>statusColor</code>: running-low → colors.runningLow, due-soon → colors.dueSoon, fine → colors.onRoute, on-list → colors.muted.</li>
+<li>- [ ] <strong>Step 4: Run tests.</strong> Run: <code>npx jest __tests__/data</code> — Expected: PASS.</li>
+<li>- [ ] <strong>Step 5: Sample data</strong> <code>src/data/mock.ts</code> — exact values (screens and tests depend on them):
+<pre>import type { Item, Walk, Nudge, Find, LearnedRoute, DataSource, PinnedPlace, Wins } from './types';
+
+export const sampleItems: Item[] = [
+  { id: 'diet-coke', name: 'Diet Coke',    kind: 'drink',   source: 'Blinkit',   avgDaysBetween: 5,    daysSinceLast: 6 },    // running low
+  { id: 'eggs',      name: 'Eggs',         kind: 'eggs',    source: 'Zepto',     avgDaysBetween: 7,    daysSinceLast: 6 },    // due soon
+  { id: 'hand-soap', name: 'Hand soap',    kind: 'soap',    source: 'Instamart', avgDaysBetween: 30,   daysSinceLast: 25 },   // due soon
+  { id: 'batteries', name: 'AA batteries', kind: 'battery', source: 'My notes',  avgDaysBetween: null, daysSinceLast: null }, // on your list
+  { id: 'milk',      name: 'Toned milk',   kind: 'milk',    source: 'Instamart', avgDaysBetween: 2,    daysSinceLast: 1 },    // fine
+  { id: 'bread',     name: 'Brown bread',  kind: 'bread',   source: 'Blinkit',   avgDaysBetween: 4,    daysSinceLast: 2 },    // fine
+];
+export const walk: Walk = { mode: 'Walking', time: '5:40 PM', from: 'Office', to: 'Home',
+  minutesLeft: 18, totalMinutes: 28, headline: 'On your way home.' };
+export const sampleNudge: Nudge = { itemId: 'diet-coke',
+  shop: { id: 'fresh-mart', name: 'Fresh Mart', minutesAhead: 2, detourMinutes: 1 } };
+export const places: { home: PinnedPlace; office: PinnedPlace } = {
+  home: { label: 'Home', address: '14th Cross, Indiranagar' },
+  office: { label: 'Office', address: 'Embassy Golf Links, Domlur' },
+};
+export const learnedRoutes: LearnedRoute[] = [
+  { id: 'evening', from: 'Office', to: 'Home', minutes: 28, when: 'Weekdays, around 5:30 PM', walks: 23 },
+  { id: 'morning', from: 'Home', to: 'Office', minutes: 26, when: 'Weekdays, around 9:15 AM', walks: 19 },
+];
+export const dataSources: DataSource[] = [
+  { id: 'blinkit',   name: 'Blinkit',   detail: 'Order history', connected: true },
+  { id: 'instamart', name: 'Instamart', detail: 'Order history', connected: true },
+  { id: 'zepto',     name: 'Zepto',     detail: 'Order history', connected: true },
+  { id: 'notes',     name: 'My notes',  detail: 'Your "to buy" list', connected: true },
+  { id: 'location',  name: 'Location',  detail: 'Only on your Home ↔ Office walk', connected: true },
+];
+export const nudgeSettings = { maxDetourMinutes: 3, oneNudgePerWalk: true,
+  quietHours: { enabled: true, from: '9:30 PM', to: '8:00 AM' } };
+export const weekWins: Wins = { deliveriesSkipped: 2, feesAvoided: 60, walkingMinutes: 9 };
+export const monthWins: Wins &amp; { month: string; topItems: { itemId: string; count: number }[] } = {
+  month: 'November', deliveriesSkipped: 7, feesAvoided: 210, walkingMinutes: 46,
+  topItems: [{ itemId: 'diet-coke', count: 4 }, { itemId: 'milk', count: 2 }, { itemId: 'eggs', count: 1 }],
+};
+export const finds: Find[] = [
+  { id: 'f1', itemId: 'diet-coke', shopName: 'Fresh Mart',  minutesOffRoute: 1, note: 'Cold cans in the second fridge.', postedAgo: '2h ago' },
+  { id: 'f2', itemId: 'eggs',      shopName: 'Daily Needs', minutesOffRoute: 2, note: 'Brown eggs are back.',            postedAgo: 'Yesterday' },
+  { id: 'f3', itemId: 'hand-soap', shopName: 'Fresh Mart',  minutesOffRoute: 1, note: 'Refill packs by the counter.',    postedAgo: '2 days ago' },
+];</pre></li>
+<li>- [ ] <strong>Step 6: Licence text</strong> <code>src/data/licenses.ts</code> exporting <code>FLUENT_EMOJI_MIT</code> (the full standard MIT text with the two copyright lines <code>Copyright (c) 2023 LobeHub</code> and <code>Copyright (c) Microsoft Corporation</code>) and <code>FONTS_NOTICE = 'Plus Jakarta Sans and Inter are licensed under the SIL Open Font License 1.1.'</code>.</li>
+<li>- [ ] <strong>Step 7: Write the failing app-state test</strong> <code>__tests__/state/app-state.test.tsx</code>:
+<pre>import { renderHook, act } from '@testing-library/react-native';
+import { AppStateProvider, useAppState, useNudge } from '@/state/app-state';
+
+const wrapper = ({ children }: { children: React.ReactNode }) =&gt; &lt;AppStateProvider&gt;{children}&lt;/AppStateProvider&gt;;
+const both = () =&gt; ({ s: useAppState(), n: useNudge() });
+
+test('nudges Diet Coke at Fresh Mart by default', async () =&gt; {
+  const { result } = await renderHook(both, { wrapper });
+  expect(result.current.n?.item.name).toBe('Diet Coke');
+  expect(result.current.n?.shop.name).toBe('Fresh Mart');
+});
+
+test('Not today hides the nudge for this walk', async () =&gt; {
+  const { result } = await renderHook(both, { wrapper });
+  await act(async () =&gt; result.current.s.dismissForWalk());
+  expect(result.current.n).toBeNull();
+});
+
+test('Never suggest hides that item', async () =&gt; {
+  const { result } = await renderHook(both, { wrapper });
+  await act(async () =&gt; result.current.s.neverSuggestItem('diet-coke'));
+  expect(result.current.n).toBeNull();
+  expect(result.current.s.neverSuggest).toContain('diet-coke');
+});
+
+test('picking up resets the refill clock', async () =&gt; {
+  const { result } = await renderHook(both, { wrapper });
+  await act(async () =&gt; result.current.s.pickUp('diet-coke'));
+  const coke = result.current.s.items.find(i =&gt; i.id === 'diet-coke')!;
+  expect(coke.daysSinceLast).toBe(0);
+  expect(result.current.s.lastPickedUp).toBe('diet-coke');
+  expect(result.current.n).toBeNull();
+});
+
+test('adding a note puts it on the list', async () =&gt; {
+  const { result } = await renderHook(both, { wrapper });
+  await act(async () =&gt; result.current.s.addNote('  Dish soap '));
+  await act(async () =&gt; result.current.s.addNote('   '));
+  const added = result.current.s.items.filter(i =&gt; i.source === 'My notes');
+  expect(added.map(i =&gt; i.name)).toEqual(['AA batteries', 'Dish soap']);
+  expect(added[1].kind).toBe('soap');
+});
+
+test('replay demo walk brings the nudge back', async () =&gt; {
+  const { result } = await renderHook(both, { wrapper });
+  await act(async () =&gt; result.current.s.dismissForWalk());
+  await act(async () =&gt; result.current.s.replayDemoWalk());
+  expect(result.current.n?.item.name).toBe('Diet Coke');
+});</pre>
+(If RNTL 14's <code>renderHook</code>/<code>act</code> signatures differ, check <code>node_modules/@testing-library/react-native/docs</code> and adapt — keep the assertions.)</li>
+<li>- [ ] <strong>Step 8: Run it to see it fail.</strong> Run: <code>npx jest __tests__/state</code> — Expected: FAIL, "Cannot find module '@/state/app-state'".</li>
+<li>- [ ] <strong>Step 9: Implement</strong> <code>src/state/app-state.tsx</code> with <code>useReducer</code>; initial state from <code>sampleItems</code>, <code>onboarded: false</code>. <code>useNudge()</code> returns <code>{ item, shop: sampleNudge.shop }</code> for <code>sampleNudge.itemId</code> only when not dismissed, not in <code>neverSuggest</code>, and <code>statusFor(item)</code> is running-low or due-soon; otherwise <code>null</code>. New note ids: <code>note-&lt;slug&gt;-&lt;n&gt;</code> where n is a counter in state (no <code>Date.now()</code>/<code>Math.random()</code> needed).</li>
+<li>- [ ] <strong>Step 10: Run tests and typecheck.</strong> Run: <code>npx jest __tests__/data __tests__/state &amp;&amp; npx tsc --noEmit</code> — Expected: PASS.</li>
+<li>- [ ] <strong>Step 11: Commit</strong> <code>git add -A &amp;&amp; git commit -m "feat: data model, refill status, sample data, app state"</code></li>
+</ul>
+</div>
+
+<!-- ============================== TASK 3 ============================== -->
+<div class="task">
+<h3>Task 3: Design-system primitives and the navigation shell</h3>
+<p><strong>Requirements:</strong> R3, R4, R5, R6, R8</p>
+<p><strong>Files:</strong> Create in <code>src/components/</code>: <code>AppText.tsx</code>, <code>PressableScale.tsx</code>, <code>PillButton.tsx</code>, <code>Card.tsx</code>, <code>Chip.tsx</code>, <code>StatusChip.tsx</code>, <code>ProductImage.tsx</code>, <code>PlaceIcon.tsx</code>, <code>RefillRing.tsx</code>, <code>DayMeter.tsx</code>, <code>RouteStrip.tsx</code>, <code>Toggle.tsx</code>, <code>Screen.tsx</code>, <code>TopBar.tsx</code>, <code>SectionLabel.tsx</code>, <code>TabBar.tsx</code>, <code>TabIcons.tsx</code>, <code>index.ts</code> (barrel). Create routes <code>src/app/_layout.tsx</code>, <code>src/app/(tabs)/_layout.tsx</code>, <code>src/app/(tabs)/index.tsx</code>, <code>src/app/(tabs)/list.tsx</code>, <code>src/app/(tabs)/finds.tsx</code>, <code>src/app/(tabs)/places.tsx</code>, <code>src/app/picked-up.tsx</code>, <code>src/app/wins.tsx</code>, <code>src/app/about.tsx</code>, <code>src/app/onboarding.tsx</code>, and a placeholder <code>src/screens/&lt;name&gt;/&lt;Name&gt;Screen.tsx</code> for each of the eight screens (renders <code>&lt;Screen&gt;&lt;AppText variant="headline"&gt;Name&lt;/AppText&gt;&lt;/Screen&gt;</code>) so routes compile before Tasks 4–9. Test <code>__tests__/components/primitives.test.tsx</code>, <code>__tests__/test-utils.tsx</code>.</p>
+<p><strong>Interfaces — Consumes:</strong> Tasks 1–2. <strong>Produces</strong> (import everything from <code>@/components</code>):</p>
+<pre>AppText(props: TextProps &amp; { variant?: keyof typeof type; color?: string })     // default 'body'
+PressableScale(props: PressableProps &amp; { children; style?: StyleProp&lt;ViewStyle&gt;; haptic?: boolean })
+   // Reanimated: scale -&gt; motion.pressScale on pressIn, back to 1 on pressOut, withSpring(motion.spring).
+   // Use shared values via .get()/.set() (React Compiler is on).
+PillButton(props: { label: string; onPress: () =&gt; void; variant?: 'primary' | 'secondary' | 'quiet';
+   testID?: string; disabled?: boolean; style?: StyleProp&lt;ViewStyle&gt; })
+   // height 56, radius pill, label type.button in ink. primary: bg colors.accent, elevation.raised, haptic.
+   // secondary: bg white, elevation.raised. quiet: transparent, 1px colors.hairline border.
+Card(props: { children; level?: Elevation (default 'raised'); tint?: string; radius?: number (default radii.card);
+   padding?: number (default 20); style?: StyleProp&lt;ViewStyle&gt;; testID?: string })
+Chip(props: { label: string; dotColor?: string; tone?: 'white' | 'frost' | 'outline' (default 'white') })
+   // height 28, paddingHorizontal 12, radius pill, dot 8px, label Inter 600 13px ink
+StatusChip(props: { status: ItemStatus })       // Chip with statusColor dot + statusLabel
+ProductImage(props: { kind: ProductKind; size: number })   // expo-image, contentFit 'contain'
+PlaceIcon(props: { name: keyof typeof placeImages; size: number })
+RefillRing(props: { progress: number; color: string; size?: number (64); stroke?: number (5); children?: ReactNode;
+   from?: number (0) })   // svg track colors.track + animated arc, withTiming(motion.ringMs), round caps,
+                          // starts at 12 o'clock, animates from `from` to `progress` on mount and on change
+DayMeter(props: { days: number; color: string; total?: number (6) })
+   // row of `total` segments, flex 1, height 6, radius 3, gap 4. testID 'meter-on' / 'meter-off' per segment.
+RouteStrip(props: { from: string; to: string; youAt: number; shopAt: number; shopName: string })
+   // white raised card. Line: Office → You solid colors.you 3px; You → Home dotted colors.muted.
+   // Office/Home: 10px ink dots; You: 14px colors.you dot with 6px 25%-alpha halo; shop: coral map pin (SVG, colors.accent).
+   // Labels under nodes in type.small: from, 'You', shopName, to.
+Toggle(props: { value: boolean; onValueChange: (v: boolean) =&gt; void; accessibilityLabel: string })
+   // 52×32 track, on = colors.onRoute, off = colors.track; 26px white knob, spring; accessibilityRole 'switch'
+Screen(props: { children; scroll?: boolean (true); contentContainerStyle?; testID? })
+   // bg colors.background, safe-area top inset + 12, horizontal screenPadding, bottom padding 32
+TopBar(props: { title?: string; onBack?: () =&gt; void })   // 44px round white back button with chevron; default router.back()
+SectionLabel(props: { children: string })                // AppText label, marginTop 28, marginBottom 10
+TabBar(props: BottomTabBarProps)   // white bar, 1px hairline top border, safe-area bottom inset, 4 items;
+   // active: 56×32 pill indicator in colors.background behind ink icon, label Inter 600 12 ink; inactive muted
+TabIcon(props: { name: 'today' | 'list' | 'finds' | 'places'; color: string; size?: number })  // svg line icons (D10)
+
+// __tests__/test-utils.tsx
+export function renderWithState(ui: React.ReactElement, initial?: Partial&lt;AppState&gt;): ReturnType&lt;typeof render&gt;;
+   // wraps in SafeAreaProvider (with initialMetrics) + AppStateProvider
+export const mockRouter: { push: jest.Mock; replace: jest.Mock; back: jest.Mock };
+   // jest.mock('expo-router') in this file: useRouter() returns mockRouter, router = mockRouter</pre>
+<ul>
+<li>- [ ] <strong>Step 1: Write the failing primitives test</strong> <code>__tests__/components/primitives.test.tsx</code>:
+<pre>import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithState } from '../test-utils';
+import { PillButton, DayMeter, RouteStrip, StatusChip, Toggle, RefillRing, AppText } from '@/components';
+
+test('PillButton calls onPress', async () =&gt; {
+  const onPress = jest.fn();
+  await renderWithState(&lt;PillButton label="I'll pick it up" onPress={onPress} /&gt;);
+  await fireEvent.press(screen.getByText("I'll pick it up"));
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+test('DayMeter fills one segment per day', async () =&gt; {
+  await renderWithState(&lt;DayMeter days={4} color="#FF7A55" /&gt;);
+  expect(screen.getAllByTestId('meter-on')).toHaveLength(4);
+  expect(screen.getAllByTestId('meter-off')).toHaveLength(2);
+});
+
+test('RouteStrip labels every stop', async () =&gt; {
+  await renderWithState(&lt;RouteStrip from="Office" to="Home" youAt={0.36} shopAt={0.43} shopName="Fresh Mart" /&gt;);
+  for (const t of ['Office', 'You', 'Fresh Mart', 'Home']) expect(screen.getByText(t)).toBeTruthy();
+});
+
+test('StatusChip uses spec wording', async () =&gt; {
+  await renderWithState(&lt;StatusChip status="due-soon" /&gt;);
+  expect(screen.getByText('Due soon')).toBeTruthy();
+});
+
+test('Toggle flips', async () =&gt; {
+  const onChange = jest.fn();
+  await renderWithState(&lt;Toggle value={false} onValueChange={onChange} accessibilityLabel="Quiet hours" /&gt;);
+  await fireEvent.press(screen.getByRole('switch'));
+  expect(onChange).toHaveBeenCalledWith(true);
+});
+
+test('RefillRing renders its children', async () =&gt; {
+  await renderWithState(&lt;RefillRing progress={0.5} color="#1F8A5B"&gt;&lt;AppText&gt;inside&lt;/AppText&gt;&lt;/RefillRing&gt;);
+  expect(screen.getByText('inside')).toBeTruthy();
+});</pre></li>
+<li>- [ ] <strong>Step 2: Run it to see it fail.</strong> Run: <code>npx jest __tests__/components</code> — Expected: FAIL, "Cannot find module '@/components'".</li>
+<li>- [ ] <strong>Step 3: Implement the primitives</strong> to the interface block above. Animated SVG arc: <code>Animated.createAnimatedComponent(Circle)</code> + <code>useAnimatedProps</code> driving <code>strokeDashoffset = circumference * (1 - p)</code>, rotated −90° so it starts at the top.</li>
+<li>- [ ] <strong>Step 4: Implement the shell.</strong> <code>src/app/_layout.tsx</code>: call <code>SplashScreen.preventAutoHideAsync()</code> at module scope; <code>useAppFonts()</code>; hide the splash and render once loaded (return <code>null</code> before). Tree: <code>SafeAreaProvider</code> → <code>AppStateProvider</code> → <code>StatusBar style="dark"</code> + <code>Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}</code> with screens <code>(tabs)</code>, <code>picked-up</code> (presentation <code>'modal'</code>), <code>wins</code>, <code>about</code>, <code>onboarding</code> (<code>gestureEnabled: false</code>). <code>src/app/(tabs)/_layout.tsx</code>: if <code>!onboarded</code> return <code>&lt;Redirect href="/onboarding" /&gt;</code> (D3); else <code>&lt;Tabs tabBar={p =&gt; &lt;TabBar {...p} /&gt;} screenOptions={{ headerShown: false }}&gt;</code> with <code>index</code> "Today", <code>list</code> "My list", <code>finds</code> "Finds", <code>places</code> "Places". Each route file is one line, e.g. <code>export { default } from '@/screens/today/TodayScreen';</code></li>
+<li>- [ ] <strong>Step 5: Run tests, typecheck, lint.</strong> Run: <code>npx jest &amp;&amp; npx tsc --noEmit &amp;&amp; npx expo lint</code> — Expected: PASS, no errors.</li>
+<li>- [ ] <strong>Step 6: Bundle check.</strong> Run: <code>npx expo export --platform android --output-dir /tmp/er-export-t3</code> — Expected: "Exported" with no module-resolution errors (proves fonts, webp assets and routes resolve).</li>
+<li>- [ ] <strong>Step 7: Commit</strong> <code>git add -A &amp;&amp; git commit -m "feat: design-system primitives and tab shell"</code></li>
+</ul>
+</div>
+
+<!-- ============================== TASK 4 ============================== -->
+<div class="task">
+<h3>Task 4: Today screen and its calm empty state</h3>
+<p><strong>Requirements:</strong> S1, R2, R6</p>
+<p><strong>Files:</strong> Modify <code>src/screens/today/TodayScreen.tsx</code>. Create <code>src/screens/today/HeroCard.tsx</code>, <code>src/screens/today/ShopRow.tsx</code>, <code>src/screens/today/TodayEmpty.tsx</code>. Test <code>__tests__/screens/today.test.tsx</code>.</p>
+<p><strong>Interfaces — Consumes:</strong> <code>useAppState</code>, <code>useNudge</code>, <code>walk</code>, <code>tintFor</code>, <code>statusFor</code>, <code>statusColor</code>, components. Navigates with <code>router.push('/picked-up')</code> and <code>router.push('/wins')</code>.</p>
+<p><strong>Layout (top to bottom, inside <code>&lt;Screen&gt;</code>):</strong></p>
+<ol>
+<li>Label: <code>Walking · 5:40 PM</code> (<code>`${walk.mode} · ${walk.time}`</code>, type.label).</li>
+<li>Headline: <code>On your way home.</code> (type.headline, marginTop 6).</li>
+<li>Muted line: <code>Office → Home · 18 min left</code>.</li>
+<li>Hero card (marginTop 24): <code>Card level="raised" radius={radii.hero} tint={tintFor(item.kind)} padding={24}</code>. Inside: <code>Chip label="On your route" dotColor={colors.onRoute}</code>; centered <code>ProductImage size={148}</code>; name <code>Diet Coke</code> in type.title; muted body <code>You usually buy it every 5 days. Last order 6 days ago.</code> (built from the item's numbers); a row with type.label <code>Days since last order</code> on the left and <code>6 days</code> (type.small, ink) on the right, then <code>DayMeter days={item.daysSinceLast} color={statusColor[statusFor(item)]}</code>; then the shop row.</li>
+<li>Shop row (marginTop 20): radius 20, bg colors.frost, 1px colors.frostBorder, padding 12, row: 48px white circle containing <code>PlaceIcon name="shop" size={32}</code>; texts <code>Fresh Mart</code> (type.heading) and <code>2 min ahead · +1 min walking</code> (type.small).</li>
+<li><code>RouteStrip from="Office" to="Home" youAt={(walk.totalMinutes - walk.minutesLeft) / walk.totalMinutes} shopAt={(walk.totalMinutes - walk.minutesLeft + shop.minutesAhead) / walk.totalMinutes} shopName="Fresh Mart"</code>, marginTop 16.</li>
+<li>Actions (marginTop 24): <code>PillButton variant="primary" label="I'll pick it up"</code> full width → <code>pickUp(item.id)</code> then <code>router.push('/picked-up')</code>. Below (gap 12) a row of two equal pills: <code>Not today</code> (secondary) → <code>dismissForWalk()</code>; <code>Never suggest</code> (quiet) → <code>neverSuggestItem(item.id)</code>.</li>
+</ol>
+<p><strong>Empty state</strong> (when <code>useNudge()</code> is null; header lines 1–3 stay): a flat white <code>Card radius={radii.hero} padding={28}</code> centred: <code>PlaceIcon name="check" size={72}</code>, type.title <code>Nothing to grab today.</code>, muted <code>Nothing you buy is running low on this route. Enjoy the walk.</code>; then a quiet pill <code>See small wins</code> → <code>router.push('/wins')</code>; then a type.small text button <code>Replay demo walk</code> → <code>replayDemoWalk()</code> (D4). No coral on the empty state.</p>
+<ul>
+<li>- [ ] <strong>Step 1: Write the failing test</strong> <code>__tests__/screens/today.test.tsx</code>:
+<pre>import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithState, mockRouter } from '../test-utils';
+import TodayScreen from '@/screens/today/TodayScreen';
+
+beforeEach(() =&gt; jest.clearAllMocks());
+
+test('shows the walk and the Diet Coke nudge', async () =&gt; {
+  await renderWithState(&lt;TodayScreen /&gt;, { onboarded: true });
+  for (const t of ['Walking · 5:40 PM', 'On your way home.', 'Office → Home · 18 min left', 'On your route',
+    'Diet Coke', 'You usually buy it every 5 days. Last order 6 days ago.', 'Fresh Mart',
+    '2 min ahead · +1 min walking', "I'll pick it up", 'Not today', 'Never suggest'])
+    expect(screen.getAllByText(t).length).toBeGreaterThan(0);
+  expect(screen.getAllByTestId('meter-on')).toHaveLength(6);
+});
+
+test('I\'ll pick it up opens the confirmation', async () =&gt; {
+  await renderWithState(&lt;TodayScreen /&gt;, { onboarded: true });
+  await fireEvent.press(screen.getByText("I'll pick it up"));
+  expect(mockRouter.push).toHaveBeenCalledWith('/picked-up');
+});
+
+test('Not today shows the calm empty state, and replay brings it back', async () =&gt; {
+  await renderWithState(&lt;TodayScreen /&gt;, { onboarded: true });
+  await fireEvent.press(screen.getByText('Not today'));
+  expect(screen.getByText('Nothing to grab today.')).toBeTruthy();
+  expect(screen.queryByText("I'll pick it up")).toBeNull();
+  await fireEvent.press(screen.getByText('Replay demo walk'));
+  expect(screen.getByText('Diet Coke')).toBeTruthy();
+});
+
+test('Never suggest also clears the nudge', async () =&gt; {
+  await renderWithState(&lt;TodayScreen /&gt;, { onboarded: true });
+  await fireEvent.press(screen.getByText('Never suggest'));
+  expect(screen.getByText('Nothing to grab today.')).toBeTruthy();
+});</pre></li>
+<li>- [ ] <strong>Step 2: Run to see it fail.</strong> Run: <code>npx jest __tests__/screens/today.test.tsx</code> — Expected: FAIL (placeholder screen has none of the text).</li>
+<li>- [ ] <strong>Step 3: Implement</strong> the layout above.</li>
+<li>- [ ] <strong>Step 4: Run tests + typecheck.</strong> Run: <code>npx jest __tests__/screens/today.test.tsx &amp;&amp; npx tsc --noEmit</code> — Expected: PASS.</li>
+<li>- [ ] <strong>Step 5: Commit</strong> <code>git add src/screens/today __tests__/screens/today.test.tsx &amp;&amp; git commit -m "feat: Today screen"</code></li>
+</ul>
+</div>
+
+<!-- ============================== TASK 5 ============================== -->
+<div class="task">
+<h3>Task 5: Picked it up and Small wins</h3>
+<p><strong>Requirements:</strong> S2, S5, R6</p>
+<p><strong>Files:</strong> Modify <code>src/screens/picked-up/PickedUpScreen.tsx</code>, <code>src/screens/wins/WinsScreen.tsx</code>. Test <code>__tests__/screens/picked-up.test.tsx</code>, <code>__tests__/screens/wins.test.tsx</code>.</p>
+<p><strong>Interfaces — Consumes:</strong> <code>useAppState().lastPickedUp</code>, <code>items</code>, <code>setPhoto</code>, <code>photoUri</code>; <code>weekWins</code>, <code>monthWins</code>, <code>sampleNudge</code>; <code>expo-image-picker</code> <code>launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 })</code> (verify the SDK 58 option names in the docs).</p>
+<p><strong>Picked it up layout</strong> (<code>Screen</code>; item = lastPickedUp item, falling back to Diet Coke):</p>
+<ol>
+<li><code>PlaceIcon name="check" size={64}</code>; headline <code>Picked up.</code>; muted <code>Diet Coke is off your mind for a while. No delivery fee.</code> (<code>`${item.name} is off your mind for a while. No delivery fee.`</code>).</li>
+<li>Card: label <code>Refill clock reset</code>; row with <code>RefillRing progress={0} from={1} color={colors.onRoute} size={88} stroke={7}</code> wrapping <code>ProductImage size={48}</code>, beside type.heading <code>Next one in about 5 days</code> and type.small <code>We'll watch it from today.</code></li>
+<li>Card: label <code>This week's small wins</code>; three stats in a row, each a big number in type.title and a type.small caption: <code>2</code> / <code>deliveries skipped</code>, <code>₹60</code> / <code>fees avoided</code>, <code>9 min</code> / <code>walking</code>; then a quiet pill <code>See all small wins</code> → <code>router.push('/wins')</code>.</li>
+<li>Card: label <code>Optional</code>; type.heading <code>Add a photo for neighbours</code>; type.small <code>Help people on your route see Fresh Mart has it.</code>; secondary pill <code>Add photo</code> opens the picker → <code>setPhoto(uri)</code>. With a photo: 120px rounded-20 thumbnail plus type.small <code>Thanks — shared with neighbours on this route.</code> and a quiet pill <code>Remove photo</code>.</li>
+<li>Primary pill <code>Done</code> → <code>router.back()</code>.</li>
+</ol>
+<p><strong>Small wins layout</strong> (<code>Screen</code> with <code>TopBar</code>): label <code>November</code>; headline <code>Small wins.</code>; muted <code>What walking past the shop saved you this month.</code>; 2-column grid of three stat cards (radius 24, raised): <code>7</code> <code>deliveries skipped</code>, <code>₹210</code> <code>fees avoided</code>, <code>46 min</code> <code>walking</code>; SectionLabel <code>Most picked up</code>; rows: <code>ProductImage size={40}</code> + name + <code>4×</code>, <code>2×</code>, <code>1×</code>; footer type.small <code>No streaks, no pressure. Just errands you were doing anyway.</code></p>
+<ul>
+<li>- [ ] <strong>Step 1: Write the failing tests:</strong>
+<pre>// __tests__/screens/picked-up.test.tsx
+import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithState, mockRouter } from '../test-utils';
+import PickedUpScreen from '@/screens/picked-up/PickedUpScreen';
+
+test('confirms the pickup with refill reset and week wins', async () =&gt; {
+  await renderWithState(&lt;PickedUpScreen /&gt;, { onboarded: true, lastPickedUp: 'diet-coke' });
+  for (const t of ['Picked up.', 'Diet Coke is off your mind for a while. No delivery fee.', 'Refill clock reset',
+    'Next one in about 5 days', "This week's small wins", '₹60', 'Add a photo for neighbours', 'Add photo', 'Done'])
+    expect(screen.getByText(t)).toBeTruthy();
+});
+
+test('See all small wins and Done navigate', async () =&gt; {
+  await renderWithState(&lt;PickedUpScreen /&gt;, { onboarded: true, lastPickedUp: 'diet-coke' });
+  await fireEvent.press(screen.getByText('See all small wins'));
+  expect(mockRouter.push).toHaveBeenCalledWith('/wins');
+  await fireEvent.press(screen.getByText('Done'));
+  expect(mockRouter.back).toHaveBeenCalled();
+});
+
+// __tests__/screens/wins.test.tsx
+import { screen } from '@testing-library/react-native';
+import { renderWithState } from '../test-utils';
+import WinsScreen from '@/screens/wins/WinsScreen';
+
+test('shows month totals and top items, no streaks', async () =&gt; {
+  await renderWithState(&lt;WinsScreen /&gt;, { onboarded: true });
+  for (const t of ['Small wins.', '7', 'deliveries skipped', '₹210', 'fees avoided', '46 min', 'Most picked up', 'Diet Coke', '4×'])
+    expect(screen.getByText(t)).toBeTruthy();
+  expect(screen.queryByText(/day streak/i)).toBeNull();
+});</pre></li>
+<li>- [ ] <strong>Step 2: Run to see them fail.</strong> Run: <code>npx jest __tests__/screens/picked-up.test.tsx __tests__/screens/wins.test.tsx</code> — Expected: FAIL.</li>
+<li>- [ ] <strong>Step 3: Implement</strong> both screens as laid out above.</li>
+<li>- [ ] <strong>Step 4: Run tests + typecheck.</strong> Run: <code>npx jest __tests__/screens/picked-up.test.tsx __tests__/screens/wins.test.tsx &amp;&amp; npx tsc --noEmit</code> — Expected: PASS.</li>
+<li>- [ ] <strong>Step 5: Commit</strong> <code>git add src/screens/picked-up src/screens/wins __tests__/screens/picked-up.test.tsx __tests__/screens/wins.test.tsx &amp;&amp; git commit -m "feat: Picked it up and Small wins"</code></li>
+</ul>
+</div>
+
+<!-- ============================== TASK 6 ============================== -->
+<div class="task">
+<h3>Task 6: My list</h3>
+<p><strong>Requirements:</strong> S3, R6</p>
+<p><strong>Files:</strong> Modify <code>src/screens/list/ListScreen.tsx</code>. Create <code>src/screens/list/ItemRow.tsx</code>, <code>src/screens/list/AddField.tsx</code>. Test <code>__tests__/screens/list.test.tsx</code>.</p>
+<p><strong>Interfaces — Consumes:</strong> <code>useAppState().items</code>, <code>addNote</code>; <code>sortByUrgency</code>, <code>statusFor</code>, <code>statusColor</code>, <code>refillProgress</code>, <code>sourceLabel</code>.</p>
+<p><strong>Layout:</strong> label <code>{n} things you buy</code> (n = items.length); headline <code>My list.</code>; muted <code>We keep an eye on these so you don't have to.</code>; AddField (marginTop 20): white raised pill, height 56, TextInput placeholder <code>Add something to buy…</code> (Inter 15, placeholder muted), 44px ink circle button with a white "+" (accessibilityLabel <code>Add to list</code>), submit on button press and on keyboard submit, clears after adding. Then items in <code>sortByUrgency</code> order, each a raised white Card (radius 24, padding 16, gap 12 between cards): left <code>RefillRing progress={refillProgress(item)} color={statusColor[status]} size={64} stroke={5}</code> wrapping <code>ProductImage size={34}</code>; right column: type.heading name, <code>StatusChip status</code>, type.small <code>sourceLabel(item.source)</code> and, when avg is known, <code> · every {avg} days</code>.</p>
+<ul>
+<li>- [ ] <strong>Step 1: Write the failing test</strong> <code>__tests__/screens/list.test.tsx</code>:
+<pre>import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithState } from '../test-utils';
+import ListScreen from '@/screens/list/ListScreen';
+
+test('lists items with status and source, urgent first', async () =&gt; {
+  await renderWithState(&lt;ListScreen /&gt;, { onboarded: true });
+  expect(screen.getByText('My list.')).toBeTruthy();
+  expect(screen.getByText('6 things you buy')).toBeTruthy();
+  expect(screen.getByText('Probably running low')).toBeTruthy();
+  expect(screen.getAllByText('Due soon')).toHaveLength(2);
+  expect(screen.getAllByText('Fine for now')).toHaveLength(2);
+  expect(screen.getByText('On your list')).toBeTruthy();
+  expect(screen.getByText('From Blinkit · every 5 days')).toBeTruthy();
+  expect(screen.getByText('From my notes')).toBeTruthy();
+  const names = screen.getAllByTestId('item-name').map(n =&gt; n.props.children);
+  expect(names[0]).toBe('Diet Coke');
+});
+
+test('adding a note puts it on the list', async () =&gt; {
+  await renderWithState(&lt;ListScreen /&gt;, { onboarded: true });
+  await fireEvent.changeText(screen.getByPlaceholderText('Add something to buy…'), 'Dish soap');
+  await fireEvent.press(screen.getByLabelText('Add to list'));
+  expect(screen.getByText('Dish soap')).toBeTruthy();
+  expect(screen.getAllByText('On your list')).toHaveLength(2);
+  expect(screen.getByText('7 things you buy')).toBeTruthy();
+});</pre></li>
+<li>- [ ] <strong>Step 2: Run to see it fail.</strong> Run: <code>npx jest __tests__/screens/list.test.tsx</code> — Expected: FAIL.</li>
+<li>- [ ] <strong>Step 3: Implement</strong> as laid out (item name text gets <code>testID="item-name"</code>).</li>
+<li>- [ ] <strong>Step 4: Run tests + typecheck.</strong> Run: <code>npx jest __tests__/screens/list.test.tsx &amp;&amp; npx tsc --noEmit</code> — Expected: PASS.</li>
+<li>- [ ] <strong>Step 5: Commit</strong> <code>git add src/screens/list __tests__/screens/list.test.tsx &amp;&amp; git commit -m "feat: My list"</code></li>
+</ul>
+</div>
+
+<!-- ============================== TASK 7 ============================== -->
+<div class="task">
+<h3>Task 7: Places and About</h3>
+<p><strong>Requirements:</strong> S4, R7</p>
+<p><strong>Files:</strong> Modify <code>src/screens/places/PlacesScreen.tsx</code>, <code>src/screens/about/AboutScreen.tsx</code>. Test <code>__tests__/screens/places.test.tsx</code>, <code>__tests__/screens/about.test.tsx</code>.</p>
+<p><strong>Interfaces — Consumes:</strong> <code>places</code>, <code>learnedRoutes</code>, <code>dataSources</code>, <code>nudgeSettings</code>, <code>FLUENT_EMOJI_MIT</code>, <code>FONTS_NOTICE</code>; <code>Slider</code> from <code>@react-native-community/slider</code>. Settings live in local <code>useState</code> for milestone 1.</p>
+<p><strong>Places layout:</strong> label <code>Your walk</code>; headline <code>Places.</code>; muted <code>Errand Radar only works on the walk between these two.</code>; a raised card with two rows (hairline between): <code>PlaceIcon home 40</code> + <code>Home</code> + type.small address + a Chip <code>Pinned</code> with dotColor onRoute; same for Office. SectionLabel <code>Routes it learned</code>: card rows <code>Office → Home</code> type.heading, type.small <code>28 min · Weekdays, around 5:30 PM · from 23 walks</code>. SectionLabel <code>What it reads</code>: card rows name + detail + right-aligned Chip <code>Connected</code> (dot onRoute) or <code>Off</code>. SectionLabel <code>Nudges</code>: card with (a) row <code>Max extra walking</code> + value <code>3 min</code> (type.heading) and a Slider 1–10 step 1 (<code>minimumTrackTintColor={colors.ink}</code>, <code>maximumTrackTintColor={colors.track}</code>, <code>thumbTintColor={colors.ink}</code>), caption <code>We only suggest a shop if the detour is under this.</code>; (b) <code>One nudge per walk</code> + Toggle; (c) <code>Quiet hours</code> + type.small <code>9:30 PM – 8:00 AM</code> + Toggle. Finally a white row <code>About &amp; licences</code> with chevron → <code>router.push('/about')</code>.</p>
+<p><strong>About layout:</strong> <code>TopBar</code>; <code>PlaceIcon bags 64</code>; headline <code>Errand Radar</code>; type.small <code>Version 1.0.0 · milestone 1 (sample data)</code>; SectionLabel <code>3D images</code>; body <code>3D objects are Fluent Emoji by Microsoft, packaged as @lobehub/fluent-emoji-3d. Used under the MIT licence:</code>; a flat card with the full <code>FLUENT_EMOJI_MIT</code> text in type.small; SectionLabel <code>Fonts</code>; body <code>FONTS_NOTICE</code>.</p>
+<ul>
+<li>- [ ] <strong>Step 1: Write the failing tests:</strong>
+<pre>// __tests__/screens/places.test.tsx
+import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithState, mockRouter } from '../test-utils';
+import PlacesScreen from '@/screens/places/PlacesScreen';
+
+test('shows pins, routes, sources and nudge settings', async () =&gt; {
+  await renderWithState(&lt;PlacesScreen /&gt;, { onboarded: true });
+  for (const t of ['Places.', 'Home', 'Office', '14th Cross, Indiranagar', 'Routes it learned', 'Office → Home',
+    'What it reads', 'Blinkit', 'Instamart', 'Zepto', 'Max extra walking', '3 min', 'One nudge per walk', 'Quiet hours',
+    '9:30 PM – 8:00 AM'])
+    expect(screen.getAllByText(t).length).toBeGreaterThan(0);
+});
+
+test('toggles flip and About opens', async () =&gt; {
+  await renderWithState(&lt;PlacesScreen /&gt;, { onboarded: true });
+  const quiet = screen.getByLabelText('Quiet hours');
+  expect(quiet.props.accessibilityState?.checked ?? quiet.props['aria-checked']).toBe(true);
+  await fireEvent.press(quiet);
+  expect(screen.getByLabelText('Quiet hours').props.accessibilityState?.checked ?? screen.getByLabelText('Quiet hours').props['aria-checked']).toBe(false);
+  await fireEvent.press(screen.getByText('About &amp; licences'));
+  expect(mockRouter.push).toHaveBeenCalledWith('/about');
+});
+
+// __tests__/screens/about.test.tsx
+import { screen } from '@testing-library/react-native';
+import { renderWithState } from '../test-utils';
+import AboutScreen from '@/screens/about/AboutScreen';
+
+test('shows the MIT notice for the 3D images', async () =&gt; {
+  await renderWithState(&lt;AboutScreen /&gt;, { onboarded: true });
+  expect(screen.getByText(/@lobehub\/fluent-emoji-3d/)).toBeTruthy();
+  expect(screen.getByText(/Copyright \(c\) 2023 LobeHub/)).toBeTruthy();
+  expect(screen.getByText(/Permission is hereby granted, free of charge/)).toBeTruthy();
+  expect(screen.getByText(/SIL Open Font License/)).toBeTruthy();
+});</pre>
+(<code>Toggle</code> must expose <code>accessibilityState={{ checked: value }}</code>.)</li>
+<li>- [ ] <strong>Step 2: Run to see them fail.</strong> Run: <code>npx jest __tests__/screens/places.test.tsx __tests__/screens/about.test.tsx</code> — Expected: FAIL.</li>
+<li>- [ ] <strong>Step 3: Implement</strong> both screens as laid out.</li>
+<li>- [ ] <strong>Step 4: Run tests + typecheck.</strong> Run: <code>npx jest __tests__/screens/places.test.tsx __tests__/screens/about.test.tsx &amp;&amp; npx tsc --noEmit</code> — Expected: PASS.</li>
+<li>- [ ] <strong>Step 5: Commit</strong> <code>git add src/screens/places src/screens/about __tests__/screens/places.test.tsx __tests__/screens/about.test.tsx &amp;&amp; git commit -m "feat: Places and About"</code></li>
+</ul>
+</div>
+
+<!-- ============================== TASK 8 ============================== -->
+<div class="task">
+<h3>Task 8: Finds</h3>
+<p><strong>Requirements:</strong> S6</p>
+<p><strong>Files:</strong> Modify <code>src/screens/finds/FindsScreen.tsx</code>. Test <code>__tests__/screens/finds.test.tsx</code>.</p>
+<p><strong>Interfaces — Consumes:</strong> <code>finds</code>, <code>useAppState().items</code>, <code>tintFor</code>.</p>
+<p><strong>Layout:</strong> label <code>From neighbours</code>; headline <code>Finds.</code>; muted <code>Photos of things on your list, at shops on your route.</code> Show only finds whose <code>itemId</code> is in the current items list. Each find: a raised white Card radius 24 with padding 0 and overflow hidden: a 168px "photo" tile tinted <code>tintFor(item.kind)</code> with a centred <code>ProductImage size={112}</code> and, top-left, a frost Chip <code>{item.name}</code> (D5); below (padding 16): type.heading <code>Fresh Mart</code>, type.small <code>1 min off your route · 2h ago</code>, body <code>“Cold cans in the second fridge.”</code>. If no finds match: flat card with <code>PlaceIcon pin 56</code>, title <code>No finds yet.</code>, muted <code>When a neighbour spots something on your list, it shows up here.</code></p>
+<ul>
+<li>- [ ] <strong>Step 1: Write the failing test</strong> <code>__tests__/screens/finds.test.tsx</code>:
+<pre>import { screen } from '@testing-library/react-native';
+import { renderWithState } from '../test-utils';
+import FindsScreen from '@/screens/finds/FindsScreen';
+import { sampleItems } from '@/data/mock';
+
+test('shows neighbour finds for items on my list', async () =&gt; {
+  await renderWithState(&lt;FindsScreen /&gt;, { onboarded: true });
+  expect(screen.getByText('Finds.')).toBeTruthy();
+  expect(screen.getAllByText('Fresh Mart')).toHaveLength(2);
+  expect(screen.getByText('Daily Needs')).toBeTruthy();
+  expect(screen.getByText('1 min off your route · 2h ago')).toBeTruthy();
+});
+
+test('hides finds for items not on my list', async () =&gt; {
+  await renderWithState(&lt;FindsScreen /&gt;, { onboarded: true, items: sampleItems.filter(i =&gt; i.id === 'milk') });
+  expect(screen.getByText('No finds yet.')).toBeTruthy();
+});</pre></li>
+<li>- [ ] <strong>Step 2: Run to see it fail.</strong> Run: <code>npx jest __tests__/screens/finds.test.tsx</code> — Expected: FAIL.</li>
+<li>- [ ] <strong>Step 3: Implement.</strong></li>
+<li>- [ ] <strong>Step 4: Run tests + typecheck.</strong> Run: <code>npx jest __tests__/screens/finds.test.tsx &amp;&amp; npx tsc --noEmit</code> — Expected: PASS.</li>
+<li>- [ ] <strong>Step 5: Commit</strong> <code>git add src/screens/finds __tests__/screens/finds.test.tsx &amp;&amp; git commit -m "feat: Finds"</code></li>
+</ul>
+</div>
+
+<!-- ============================== TASK 9 ============================== -->
+<div class="task">
+<h3>Task 9: First run</h3>
+<p><strong>Requirements:</strong> S7</p>
+<p><strong>Files:</strong> Modify <code>src/screens/onboarding/OnboardingScreen.tsx</code>. Test <code>__tests__/screens/onboarding.test.tsx</code>.</p>
+<p><strong>Interfaces — Consumes:</strong> <code>addNote</code>, <code>completeOnboarding</code>, <code>places</code>, <code>Toggle</code>; navigates with <code>router.replace('/')</code>.</p>
+<p><strong>Layout:</strong> one screen with a local <code>step</code> (0–2). Top row: type.label <code>Step {n} of 3</code> left, type.small text button <code>Skip</code> right (→ completeOnboarding + replace('/')). Below: three 24×6 pill step dots (current ink, others colors.track).</p>
+<ol>
+<li>Step 1: <code>PlaceIcon bags 96</code>; headline <code>Connect your order history.</code>; muted <code>Errand Radar learns what you buy and how often. It only reads orders. It never buys anything.</code>; a raised card with rows <code>Blinkit</code>, <code>Instamart</code>, <code>Zepto</code>, each with a Toggle (off initially, accessibilityLabel = name).</li>
+<li>Step 2: <code>ProductImage other 96</code>; headline <code>Anything else to buy?</code>; muted <code>Add things you pick up in shops, not online.</code>; the same pill add field as My list (placeholder <code>Add something to buy…</code>, button label <code>Add to list</code>), and added notes listed as Chips.</li>
+<li>Step 3: <code>PlaceIcon pin 96</code>; headline <code>Pin Home and Office.</code>; muted <code>Nudges only happen on the walk between them.</code>; two raised cards: <code>PlaceIcon home 40</code> + <code>Home</code> + secondary pill <code>Pin Home</code> that turns into Chip <code>Pinned</code> + address when pressed; same for Office.</li>
+</ol>
+<p>Bottom: primary pill <code>Continue</code> on steps 1–2 and <code>Start walking</code> on step 3 (→ completeOnboarding + <code>router.replace('/')</code>).</p>
+<ul>
+<li>- [ ] <strong>Step 1: Write the failing test</strong> <code>__tests__/screens/onboarding.test.tsx</code>:
+<pre>import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithState, mockRouter } from '../test-utils';
+import OnboardingScreen from '@/screens/onboarding/OnboardingScreen';
+
+test('walks through the three steps', async () =&gt; {
+  await renderWithState(&lt;OnboardingScreen /&gt;);
+  expect(screen.getByText('Connect your order history.')).toBeTruthy();
+  for (const t of ['Blinkit', 'Instamart', 'Zepto']) expect(screen.getByText(t)).toBeTruthy();
+  await fireEvent.press(screen.getByText('Continue'));
+  expect(screen.getByText('Anything else to buy?')).toBeTruthy();
+  await fireEvent.changeText(screen.getByPlaceholderText('Add something to buy…'), 'Bulbs');
+  await fireEvent.press(screen.getByLabelText('Add to list'));
+  expect(screen.getByText('Bulbs')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Continue'));
+  expect(screen.getByText('Pin Home and Office.')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Pin Home'));
+  expect(screen.getByText('14th Cross, Indiranagar')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Start walking'));
+  expect(mockRouter.replace).toHaveBeenCalledWith('/');
+});
+
+test('Skip goes straight to Today', async () =&gt; {
+  await renderWithState(&lt;OnboardingScreen /&gt;);
+  await fireEvent.press(screen.getByText('Skip'));
+  expect(mockRouter.replace).toHaveBeenCalledWith('/');
+});</pre></li>
+<li>- [ ] <strong>Step 2: Run to see it fail.</strong> Run: <code>npx jest __tests__/screens/onboarding.test.tsx</code> — Expected: FAIL.</li>
+<li>- [ ] <strong>Step 3: Implement.</strong> Reuse <code>src/screens/list/AddField.tsx</code> if Task 6 is done; otherwise build the field locally in <code>src/screens/onboarding/</code> with the same look.</li>
+<li>- [ ] <strong>Step 4: Run tests + typecheck.</strong> Run: <code>npx jest __tests__/screens/onboarding.test.tsx &amp;&amp; npx tsc --noEmit</code> — Expected: PASS.</li>
+<li>- [ ] <strong>Step 5: Commit</strong> <code>git add src/screens/onboarding __tests__/screens/onboarding.test.tsx &amp;&amp; git commit -m "feat: First run"</code></li>
+</ul>
+</div>
+
+<!-- ============================== TASK 10 ============================== -->
+<div class="task">
+<h3>Task 10: Whole-app verification</h3>
+<p><strong>Requirements:</strong> R1–R8, S1–S7</p>
+<p><strong>Files:</strong> none created; fixes go to the file that owns the defect.</p>
+<ul>
+<li>- [ ] <strong>Step 1: All automated checks.</strong> Run: <code>npx jest &amp;&amp; npx tsc --noEmit &amp;&amp; npx expo lint &amp;&amp; npx expo-doctor</code> — Expected: all pass.</li>
+<li>- [ ] <strong>Step 2: Android bundle.</strong> Run: <code>npx expo export --platform android --output-dir /tmp/er-export-final</code> — Expected: "Exported".</li>
+<li>- [ ] <strong>Step 3: Visual check in a browser.</strong> Run: <code>CI=1 npx expo start --web --port 8099</code>, open <code>http://localhost:8099</code> at 412×915 (a common Android size), screenshot every tab and screen, and compare against the Global constraints (colours, fonts, corners, single coral accent, ink text on coral, 56px pills).</li>
+<li>- [ ] <strong>Step 4: Commit</strong> <code>git add -A &amp;&amp; git commit -m "chore: milestone 1 verification fixes"</code></li>
+</ul>
+</div>
+
+<h2>Spec coverage self-check</h2>
+<table>
+<tr><th>Spec item</th><th>Task</th></tr>
+<tr><td>Colours, tints, status colours</td><td>1, 2</td></tr>
+<tr><td>Fonts via @expo-google-fonts</td><td>1, 3</td></tr>
+<tr><td>Corners, depth, motion</td><td>1, 3</td></tr>
+<tr><td>3D images in assets/products; MIT notice</td><td>done (copy script) + 1, 7</td></tr>
+<tr><td>4 tabs</td><td>3</td></tr>
+<tr><td>Today + empty state</td><td>4</td></tr>
+<tr><td>Picked it up (confirmation, refill reset, week wins, optional photo)</td><td>5</td></tr>
+<tr><td>My list (refill ring, status, source, add field)</td><td>6</td></tr>
+<tr><td>Places (pins, routes, reads, slider, toggles)</td><td>7</td></tr>
+<tr><td>Small wins (no streaks)</td><td>5</td></tr>
+<tr><td>Finds</td><td>8</td></tr>
+<tr><td>First run</td><td>9</td></tr>
+</table>
+
+<h2>## GSTACK REVIEW REPORT</h2>
+<table>
+<tr><th>Review</th><th>Trigger</th><th>Why</th><th>Runs</th><th>Status</th><th>Findings</th></tr>
+<tr><td>CEO Review</td><td><code>/plan-ceo-review</code></td><td>Scope &amp; strategy</td><td>0</td><td>—</td><td>not in this session's loop (standard-7)</td></tr>
+<tr><td>Outside Review</td><td>Claude subagent (Codex not installed) · plan-review</td><td>Independent 2nd opinion</td><td>1</td><td>unavailable as outside coverage (native fallback completed)</td><td>34 findings: 6 P1, 13 P2, 15 P3 — all folded in as amendments A–E except NativeTabs (rejected)</td></tr>
+<tr><td>Eng Review</td><td><code>/plan-eng-review</code></td><td>Architecture &amp; tests (required)</td><td>1</td><td>CLEAR (PLAN)</td><td>14 own issues (overlapping 9 with the outside voice), 0 critical gaps after amendments</td></tr>
+<tr><td>Design Review</td><td><code>/plan-design-review</code></td><td>UI/UX gaps</td><td>0</td><td>—</td><td>covered instead by the post-build spec-compliance + visual pass</td></tr>
+<tr><td>DX Review</td><td><code>/plan-devex-review</code></td><td>Developer experience gaps</td><td>0</td><td>—</td><td>—</td></tr>
+</table>
+<p><strong>Decisions auto-taken</strong> (the user asked to be stopped only at milestone ends; each is recorded here instead of asked): 1A Stack.Protected over Redirect · 2A purchases[] + DEMO_TODAY data model · 3A external store + pure selectNudge · 4A settings/sources/wins in the store · 5A AddField + StatTile as shared primitives · 6A word-boundary kindFor (Dosa batter) · 7A honest copy for photo sharing and order sources · 8A custom JS tab bar kept (cross-model tension: outside voice suggested NativeTabs; kept custom for exact design and SVG icons) · 9A all toolchain fixes A1–A8 · 10A navigation + picker + slider + wins tests added.</p>
+<p><strong>Test coverage after amendments:</strong> pure helpers ★★★ (boundaries, nulls, zero gaps, bad keywords) · reducer ★★★ (every action incl. duplicates/replay) · primitives ★★ · each screen ★★★ for its main flow + empty state · navigation shell ★★ via renderRouter · Android device walk-through [→E2E, manual by user].</p>
+<p><strong>Failure modes:</strong> font load error → splash proceeds (C2); keyboard swallowing the first tap on Add (C4); last button hidden by Android nav bar (C4); picker cancelled (D4). None left silent and untested.</p>
+<p><strong>OUTSIDE COVERAGE:</strong> codex · plan-review · not installed → Claude subagent fallback completed (does not count as outside-model coverage).</p>
+<p><strong>VERDICT:</strong> ENG CLEARED — ready to implement.</p>
+<p>NO UNRESOLVED DECISIONS</p>
+</main>
+</body>
+</html>

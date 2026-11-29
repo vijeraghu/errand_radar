@@ -1,18 +1,48 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { clockLabel } from '@/data/clock';
+import { walk } from '@/data/mock';
+import { AppStateProvider, useAppState } from '@/state/app-state';
+import { useAppFonts } from '@/theme/fonts';
+import { colors } from '@/theme/tokens';
 
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
+  const ready = useAppFonts();
+
+  useEffect(() => {
+    if (ready) SplashScreen.hide();
+  }, [ready]);
+
+  if (!ready) return null;
+
+  // ExpoRoot already provides a SafeAreaProvider (C2).
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <AppStateProvider initial={{ walk: { ...walk, time: clockLabel(new Date()) } }}>
+      <StatusBar style="dark" />
+      <RootStack />
+    </AppStateProvider>
+  );
+}
+
+/** First-run gate (C1): Stack.Protected moves the user between First run and the app. */
+function RootStack() {
+  const { onboarded } = useAppState();
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+      <Stack.Protected guard={!onboarded}>
+        <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={onboarded}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="picked-up" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="wins" />
+        <Stack.Screen name="about" />
+      </Stack.Protected>
+    </Stack>
   );
 }
